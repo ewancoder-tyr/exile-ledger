@@ -1,0 +1,12 @@
+data/
+bin/
+obj/
+.env
+*.user
+.vs/
+.idea/
+node_modules/
+web/dist/
+web/.angular/
+
+research/.venv/

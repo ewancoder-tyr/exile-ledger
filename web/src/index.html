@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-density="compact">
+<head>
+  <meta charset="utf-8">
+  <title>exile-ledger</title>
+  <base href="/">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#17130f">
+  <script>
+    // Theme before first paint (no flash). Same rule as ThemeService: saved pick, else the OS preference.
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem('exile-ledger.theme'); } catch (e) {}
+      if (t !== 'dark' && t !== 'light') t = window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+      var r = document.documentElement;
+      r.setAttribute('data-theme', t);
+      r.style.colorScheme = t;
+      if (t === 'light') document.querySelector('meta[name="theme-color"]').setAttribute('content', '#faf5ea');
+      // Density, same rule as DensityService: saved pick, else comfort on narrow screens.
+      var d = null;
+      try { d = localStorage.getItem('exile-ledger.density'); } catch (e) {}
+      if (d !== 'compact' && d !== 'comfort') d = window.innerWidth > 0 && window.innerWidth < 760 ? 'comfort' : 'compact';
+      r.setAttribute('data-density', d);
+      // Language, same rule as core/i18n.ts: saved pick, else English.
+      var l = null;
+      try { l = localStorage.getItem('exile-ledger.lang'); } catch (e) {}
+      r.setAttribute('lang', l === 'ru' ? 'ru' : 'en');
+    })();
+  </script>
+  <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+</head>
+<body>
+  <app-root></app-root>
+</body>
+</html>

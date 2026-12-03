@@ -1,0 +1,46 @@
+name: exile-ledger
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ledger
+      POSTGRES_USER: ledger
+      POSTGRES_PASSWORD: ${LEDGER_DB_PASSWORD:-ledger}
+    command: ["postgres", "-c", "shared_buffers=512MB", "-c", "max_wal_size=4GB", "-c", "work_mem=64MB"]
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      # Everything the app keeps lives under data/: postgres/, raw/, filters/, snapshots/ (deploy/copy-data-to-server.sh).
+      - ../data/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ledger -d ledger"]
+      interval: 5s
+      retries: 20
+
+  app:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - ../.env
+    environment:
+      ConnectionStrings__Ledger: "Host=db;Port=5432;Database=ledger;Username=ledger;Password=${LEDGER_DB_PASSWORD:-ledger}"
+      Ledger__DataDir: /data/raw
+      Ledger__RunWorkers: "true"
+      # Local only (127.0.0.1): no sign-in, every visitor is the local user (id 1).
+      Ledger__AuthDisabled: "true"
+      ASPNETCORE_URLS: http://+:8080
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ../data/raw:/data/raw
+      # Loot filters: NeverSink's PoE2 filter is downloaded to data/filters/neversink daily; a custom data/filters/base.filter overrides it.
+      - ../data/filters:/data/filters
+      # Frozen copies taken with `ledger snapshot` (priors, poe.ninja history, advice log).
+      - ../data/snapshots:/data/snapshots

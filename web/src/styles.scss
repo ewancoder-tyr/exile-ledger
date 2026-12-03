@@ -1,0 +1,392 @@
+// Theme "in the spirit of" a grim action RPG: near-black iron, oxblood, tarnished gold. Legibility first:
+// every text colour meets WCAG AA (4.5:1) on --bg, --panel and --panel-2 in both themes. Flavour lives in
+// headings, rules, borders, corners and buttons; body, tables and numbers keep the sans/mono faces and sizes.
+// Themes are CSS variables on :root[data-theme]; index.html sets the attribute before first paint.
+
+:root, :root[data-theme='dark'] {
+  --bg: #0f0d0c;
+  --panel: #17130f;
+  --panel-2: #211b16;
+  --border: #3d3127;
+  --rule: #7a5f37;          // tarnished gold hairline (decoration, 3:1 on panel)
+  --rule-hi: #b08a4e;       // brighter gold for corners and focus
+  --text: #ddd3c2;          // bone
+  --heading: #f0e6d2;
+  --muted: #a39684;
+  --accent: #d8ad5e;        // gold: brand, highlighted values
+  --blood: #a3262a;         // oxblood: decoration and button fills only, never small text
+  --blood-deep: #5a1416;
+  --blood-text: #e8695c;
+  --on-blood: #f0e6d2;
+  --up: #5fc46e;            // green
+  --down: #ff8a65;          // ember orange: clearly not the oxblood accent
+  --ex: #86aee6;
+  --warn: #e0a440;
+  --row-line: #2a221b;
+  --row-hover: #251e18;
+  --row-selected: #34261c;
+  --seg-on: #3a1a17;
+  --note-bg: #1f1a12;
+  --note-info-bg: #141a22;
+  --danger-bg: #2a1414;
+  --best-bg: #2b2412;
+  --up-border: #2f6138;
+  --ex-border: #34506f;
+  --warn-border: #6a4d1d;
+  --accent-border: #6a5226;
+  --hatch: rgba(224, 164, 64, 0.14);
+  --help-bg: #0f1f1d;          // page guides: their own teal so they never read as data
+  --help-bg-2: #142a27;
+  --help-border: #2f6159;
+  --help-accent: #7fd1bf;
+  --shadow: rgba(0, 0, 0, 0.6);
+  --btn-top: #2a221b;
+  --btn-bot: #1b1612;
+  --header-top: #1d1814;
+  --header-bot: #120f0d;
+  --texture-a: rgba(163, 38, 42, 0.07);
+  --texture-b: rgba(216, 173, 94, 0.035);
+  // charts (read by shared/chart-theme.ts)
+  --chart-bg: #17130f;
+  --chart-text: #a39684;
+  --chart-grid: #241d17;
+  --chart-border: #3d3127;
+  --chart-crosshair: #7a5f37;
+  --c-div: #d8ad5e;
+  --c-ex: #86aee6;
+  --c-chaos: #c39be8;
+  --c-muted: #8a7f71;
+  --c-band: rgba(216, 173, 94, 0.16);
+  --c-current: #e5483c;
+  --c-mark: #b89860;
+  --c-past-0: #9db4c9; --c-past-1: #b893e0; --c-past-2: #6cc4b0; --c-past-3: #e09a5a;
+  --c-past-4: #e58fb8; --c-past-5: #8fc0ef; --c-past-6: #9ccf74; --c-past-7: #d9c27a;
+  color-scheme: dark;
+}
+
+:root[data-theme='light'] {
+  --bg: #efe6d3;            // parchment
+  --panel: #faf5ea;         // bone
+  --panel-2: #ede3cd;
+  --border: #cbb995;
+  --rule: #9c7a42;
+  --rule-hi: #7d5a24;
+  --text: #2b221b;          // ink
+  --heading: #1d150f;
+  --muted: #5f5243;
+  --accent: #7d5512;        // dark bronze
+  --blood: #8c1d22;
+  --blood-deep: #5e1216;
+  --blood-text: #8c1d22;
+  --on-blood: #fbf6ec;
+  --up: #1d6f32;
+  --down: #b14200;          // burnt orange, apart from the crimson accent
+  --ex: #1d579c;
+  --warn: #8a5600;
+  --row-line: #e3d7bf;
+  --row-hover: #f1e8d6;
+  --row-selected: #ead9bd;
+  --seg-on: #f0d9cf;
+  --note-bg: #f6ecd2;
+  --note-info-bg: #e9eef3;
+  --danger-bg: #f7e1dc;
+  --best-bg: #f4e6bf;
+  --up-border: #8fbf98;
+  --ex-border: #9bb4d4;
+  --warn-border: #cfae73;
+  --accent-border: #c7a76a;
+  --hatch: rgba(138, 86, 0, 0.12);
+  --help-bg: #e2efea;
+  --help-bg-2: #d3e7df;
+  --help-border: #6fa898;
+  --help-accent: #17594c;
+  --shadow: rgba(60, 40, 20, 0.25);
+  --btn-top: #fbf7ee;
+  --btn-bot: #ebe0c8;
+  --header-top: #f6efe0;
+  --header-bot: #ece2cc;
+  --texture-a: rgba(140, 29, 34, 0.05);
+  --texture-b: rgba(125, 85, 18, 0.05);
+  --chart-bg: #faf5ea;
+  --chart-text: #5f5243;
+  --chart-grid: #ece3d0;
+  --chart-border: #cbb995;
+  --chart-crosshair: #9c7a42;
+  --c-div: #946515;
+  --c-ex: #1d579c;
+  --c-chaos: #6e3aa3;
+  --c-muted: #8a7a64;
+  --c-band: rgba(156, 122, 66, 0.20);
+  --c-current: #a3191f;
+  --c-mark: #7d5a24;
+  --c-past-0: #4d6a85; --c-past-1: #7a4fb0; --c-past-2: #23806e; --c-past-3: #b4661c;
+  --c-past-4: #b04679; --c-past-5: #2f74b5; --c-past-6: #4f8a2a; --c-past-7: #8c7425;
+  color-scheme: light;
+}
+
+:root {
+  --mono: ui-monospace, 'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace;
+  --sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+  --display: 'Trajan Pro', 'Cormorant Garamond', 'EB Garamond', Garamond, Georgia, 'DejaVu Serif', 'Times New Roman', serif;
+  scrollbar-color: var(--rule) var(--bg);
+}
+
+* { box-sizing: border-box; }
+// Font sizes are in rem against a 16px root, so the comfort view (end of file) scales all text from one place.
+html { font-size: 16px; }
+html, body { margin: 0; background-color: var(--bg); color: var(--text); }
+body { font: .8125rem/1.45 var(--sans); }
+body {
+  // Faint vignette and worn-stone grain; text always sits on solid panels above it.
+  background-image:
+    radial-gradient(ellipse at 50% -10%, var(--texture-a), transparent 60%),
+    repeating-linear-gradient(115deg, var(--texture-b) 0 1px, transparent 1px 7px),
+    repeating-linear-gradient(25deg, var(--texture-b) 0 1px, transparent 1px 11px);
+  background-attachment: fixed;
+}
+a { color: var(--ex); text-decoration: none; }
+a:hover { text-decoration: underline; }
+h1, h2 { font-family: var(--display); color: var(--heading); letter-spacing: .02em; }
+h1 { font-size: 1.3125rem; margin: 4px 0 10px; font-weight: 600; }
+h2 { font-size: .9375rem; margin: 0 0 8px; font-weight: 600; }
+h1 {
+  // a short oxblood-to-gold rule under page titles
+  padding-bottom: 4px;
+  background: linear-gradient(90deg, var(--blood), var(--rule-hi) 45%, transparent) left bottom / 84px 1px no-repeat;
+}
+h3 { font-size: .75rem; margin: 0 0 6px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+p { margin: 0 0 8px; }
+.muted { color: var(--muted); }
+.mono, .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.up { color: var(--up); }
+.down { color: var(--down); }
+.flat { color: var(--muted); }
+h2.up, h3.up { color: var(--up); }
+
+:focus-visible { outline: 2px solid var(--rule-hi); outline-offset: 1px; border-radius: 2px; }
+::selection { background: var(--blood); color: var(--on-blood); }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border); border: 2px solid var(--bg); border-radius: 6px; }
+::-webkit-scrollbar-thumb:hover { background: var(--rule); }
+::-webkit-scrollbar-corner { background: var(--bg); }
+
+app-root { display: flex; flex-direction: column; min-height: 100vh; }
+header.top {
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  padding: 8px 16px; position: sticky; top: 0; z-index: 40;
+  background: linear-gradient(180deg, var(--header-top), var(--header-bot));
+  border-bottom: 1px solid var(--rule);
+  box-shadow: 0 1px 0 var(--blood-deep), 0 4px 14px var(--shadow);
+}
+.brand {
+  font: 600 1.0625rem var(--display); color: var(--accent); letter-spacing: .08em; font-variant: small-caps;
+  padding: 0 4px; border-left: 2px solid var(--blood); border-right: 2px solid var(--blood);
+}
+.brand:hover { text-decoration: none; color: var(--heading); }
+header nav { display: flex; gap: 2px; flex-wrap: wrap; }
+header nav a { color: var(--text); padding: 4px 10px; border-radius: 3px 3px 0 0; border-bottom: 2px solid transparent; }
+header nav a:hover { text-decoration: none; color: var(--heading); border-bottom-color: var(--border); }
+header nav a.active {
+  color: var(--accent); border-bottom-color: var(--blood);
+  background: linear-gradient(180deg, transparent, var(--seg-on));
+}
+header nav { align-items: center; }
+header .menu { position: relative; }
+header .menu-btn { background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 3px 3px 0 0;
+  padding: 4px 10px; color: var(--text); font: inherit; }
+header .menu-btn:hover { color: var(--heading); border-bottom-color: var(--border); }
+header .menu.active .menu-btn, header .menu-btn.active { color: var(--accent); border-bottom-color: var(--blood); background: linear-gradient(180deg, transparent, var(--seg-on)); }
+header .menu-list { display: none; position: absolute; top: 100%; left: 0; z-index: 20; min-width: 290px; padding: 4px;
+  background: var(--panel); border: 1px solid var(--rule); border-radius: 0 4px 4px 4px; box-shadow: 0 10px 28px var(--shadow); }
+header .menu.open .menu-list { display: flex; flex-direction: column; animation: menu-in .14s ease-out; }
+header .menu-list a, header .menu-list button { display: flex; text-align: left; background: none; color: var(--text); font: inherit; cursor: pointer; flex-direction: column; gap: 1px; padding: 6px 10px; border-radius: 3px; border: 0; }
+header .menu-list a span, header .menu-list button span { color: var(--muted); font-size: .6875rem; }
+header .menu-list.right { left: auto; right: 0; border-radius: 4px 0 4px 4px; }
+header .menu-list a:hover, header .menu-list button:hover, header .menu-list a.active { background: var(--row-hover); }
+header .menu-list a.active strong { color: var(--accent); }
+header nav a.help-link { color: var(--accent); }
+@keyframes menu-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+.settings-link { color: var(--text); font-size: .75rem; white-space: nowrap; }
+.settings-link.active { color: var(--accent); }
+nav.subnav { display: flex; gap: 2px 4px; flex-wrap: wrap; align-items: center; padding: 4px 16px; max-width: 1680px; width: 100%; margin: 0 auto;
+  border-bottom: 1px solid var(--border); font-size: .75rem; }
+nav.subnav .g { font: 600 .6875rem var(--sans); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-right: 8px; }
+nav.subnav a { padding: 3px 10px; border-radius: 10px; color: var(--text); border: 1px solid transparent; }
+nav.subnav a:hover { text-decoration: none; border-color: var(--border); }
+nav.subnav a.active { color: var(--accent); border-color: var(--accent-border); background: var(--seg-on); }
+
+// Glossary terms (help/tip.ts): a dotted underline says "hover me for what this is".
+.term { text-decoration: underline dotted var(--rule); text-underline-offset: 3px; cursor: help; }
+th.term, .k.term { text-decoration-color: var(--rule); }
+button.term, a.term { cursor: pointer; }
+header .spacer { flex: 1; }
+header .league { display: flex; gap: 6px; align-items: center; }
+.theme-toggle { font-size: .75rem; min-width: 64px; }
+.density-toggle { font-size: .75rem; white-space: nowrap; }
+.data-age { font: .75rem var(--mono); color: var(--muted); }
+.data-age.stale { color: var(--warn); }
+.update-bar { display: flex; gap: 12px; align-items: center; justify-content: center; padding: 6px 12px;
+  background: var(--note-bg); border-bottom: 1px solid var(--accent-border); color: var(--heading); font-size: .8125rem;
+  button { font: inherit; padding: 2px 12px; border-radius: 10px; border: 1px solid var(--accent); background: transparent; color: var(--accent); cursor: pointer; }
+}
+main { flex: 1; padding: 14px 16px 24px; max-width: 1680px; width: 100%; margin: 0 auto; }
+footer {
+  display: flex; flex-wrap: wrap; gap: 6px 24px; padding: 10px 16px; font-size: .75rem;
+  border-top: 1px solid var(--rule); background: var(--panel); color: var(--text);
+}
+
+.badge { font: .6875rem var(--mono); padding: 2px 7px; border-radius: 10px; border: 1px solid var(--border); white-space: nowrap; }
+.badge.warn { color: var(--warn); border-color: var(--warn); }
+.badge.err { color: var(--down); border-color: var(--down); }
+.badge.info { color: var(--ex); border-color: var(--ex-border); }
+
+select, input, button, textarea {
+  background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+  border-radius: 3px; padding: 3px 7px; font: .75rem var(--sans);
+}
+input[type='number'] { width: 80px; font-family: var(--mono); }
+input[type='checkbox'] { accent-color: var(--blood); }
+button { cursor: pointer; background: linear-gradient(180deg, var(--btn-top), var(--btn-bot)); }
+button:hover:not(:disabled) { border-color: var(--rule-hi); color: var(--heading); }
+button:disabled { cursor: default; opacity: .6; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 3px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; background: transparent; padding: 3px 9px; }
+.seg button + button { border-left: 1px solid var(--border); }
+.seg button.on { background: var(--seg-on); color: var(--accent); box-shadow: inset 0 -2px 0 var(--blood); }
+.controls { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin-bottom: 12px; }
+.controls label { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); }
+
+// Panels: thin bronze border, a gold hairline on top, and small gold corner brackets (backgrounds only,
+// so components keep ::before/::after free).
+@mixin corners($len: 9px) {
+  background-image:
+    linear-gradient(var(--rule-hi), var(--rule-hi)), linear-gradient(var(--rule-hi), var(--rule-hi)),
+    linear-gradient(var(--rule-hi), var(--rule-hi)), linear-gradient(var(--rule-hi), var(--rule-hi)),
+    linear-gradient(var(--rule-hi), var(--rule-hi)), linear-gradient(var(--rule-hi), var(--rule-hi)),
+    linear-gradient(var(--rule-hi), var(--rule-hi)), linear-gradient(var(--rule-hi), var(--rule-hi));
+  background-size: $len 1px, 1px $len, $len 1px, 1px $len, $len 1px, 1px $len, $len 1px, 1px $len;
+  background-position: top left, top left, top right, top right, bottom left, bottom left, bottom right, bottom right;
+  background-repeat: no-repeat;
+}
+.panel {
+  background-color: var(--panel); border: 1px solid var(--border); border-top-color: var(--rule); border-radius: 2px;
+  padding: 10px 12px; margin-bottom: 14px; min-width: 0; @include corners;
+}
+.panel-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.panel-head h2 { margin: 0; }
+.cols-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.cols-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 1100px) { .cols-2, .cols-3 { grid-template-columns: 1fr; } }
+
+.note { border-left: 3px solid var(--warn); background: var(--note-bg); padding: 8px 12px; margin-bottom: 14px; border-radius: 0 3px 3px 0; }
+.note.info { border-color: var(--ex); background: var(--note-info-bg); }
+.state { padding: 18px; color: var(--muted); text-align: center; }
+.state.error { color: var(--down); }
+// Patch-note caveat: small tag, full text in the tooltip; banner on the item page.
+.caveat-tag { font: .625rem var(--mono); padding: 0 5px; margin-left: 6px; border-radius: 8px; color: var(--warn);
+  border: 1px solid var(--warn); cursor: help; white-space: nowrap; }
+.caveat-banner { border: 1px solid var(--warn-border); border-left: 3px solid var(--warn); background: var(--note-bg);
+  padding: 7px 12px; margin-bottom: 10px; border-radius: 0 3px 3px 0; }
+.caveat-banner strong { color: var(--warn); }
+.label-tag { font: .6875rem var(--mono); color: var(--warn); border: 1px dashed var(--warn); padding: 1px 6px; border-radius: 3px; }
+
+.table-wrap { overflow: auto; max-height: 75vh; }
+table.grid { width: 100%; border-collapse: collapse; font-size: .75rem; }
+table.grid th, table.grid td { padding: 3px 6px; border-bottom: 1px solid var(--row-line); white-space: nowrap; text-align: left; }
+table.grid th {
+  position: sticky; top: 0; background: var(--panel-2); color: var(--muted); font-weight: 500; z-index: 1;
+  box-shadow: inset 0 -1px 0 var(--rule);
+}
+table.grid th.sortable { cursor: pointer; user-select: none; }
+table.grid th.sortable:hover { color: var(--text); }
+table.grid .num { text-align: right; }
+table.grid tbody tr:hover { background: var(--row-hover); }
+table.grid tr.clickable { cursor: pointer; }
+table.grid td.name { max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+table.grid tr.agg td { border-top: 1px solid var(--rule); font-weight: 600; }
+
+.anchors { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+.anchor {
+  background-color: var(--panel); border: 1px solid var(--border); border-top-color: var(--rule); border-radius: 2px;
+  padding: 8px 14px; min-width: 170px; @include corners(7px);
+}
+.anchor .k { color: var(--muted); font-size: .6875rem; }
+.anchor .v { font: 600 1.125rem var(--mono); color: var(--heading); }
+.anchor .c { font: .75rem var(--mono); }
+
+.kv { display: flex; flex-wrap: wrap; gap: 6px 22px; }
+.kv > div { display: flex; flex-direction: column; }
+.kv .k { color: var(--muted); font-size: .6875rem; }
+.kv .v { font: .875rem var(--mono); }
+
+// poe2db external link pinned to the right edge of a (possibly truncated) name cell; put it first in the cell.
+td.name > app-poedb-link.end { float: right; }
+
+// ─── Comfort view ───────────────────────────────────────────────────────────────────────────────────────────────
+// A second density for reading from the sofa or a big screen (and usable on a phone). Everything above is the
+// compact analytical view and stays as it is; this block only adds overrides under :root[data-density='comfort'].
+// Nothing is hidden: every control, filter, column and row stays; wide tables scroll inside their panel instead.
+:root[data-density='comfort'] {
+  font-size: 20.8px; // 1.3 × 16: every rem font size grows by COMFORT_SCALE (core/density.service.ts)
+
+  body { line-height: 1.55; }
+  main { max-width: 2400px; padding: 22px 28px 36px; }
+  nav.subnav { max-width: 2400px; padding: 6px 28px; gap: 6px 8px; }
+  nav.subnav a { padding: .3em .9em; border-radius: 1em; }
+  // The header scrolls away here: wrapped to two rows it would eat too much of the screen while reading.
+  header.top { gap: 10px 18px; padding: 10px 28px; position: static; }
+  header nav { gap: 4px; }
+  header nav a, header .menu-btn { padding: .35em .8em; }
+  header .menu-list { min-width: 22rem; }
+  header .menu-list a, header .menu-list button { padding: .5em .8em; }
+  h1 { margin: 6px 0 16px; padding-bottom: 6px; }
+  h2 { margin-bottom: 12px; }
+  h3 { margin-bottom: 10px; }
+  p { margin-bottom: 12px; }
+
+  select, input, button, textarea { padding: .4em .7em; border-radius: 5px; }
+  input[type='number'] { width: 6.5em; }
+  input[type='checkbox'] { width: 1.1em; height: 1.1em; }
+  .seg button { padding: .4em .9em; }
+  .controls { gap: 14px 26px; margin-bottom: 18px; }
+  .controls label { gap: 8px; }
+  .badge { padding: .2em .7em; }
+
+  .panel { padding: 16px 20px; margin-bottom: 22px; border-radius: 4px; }
+  .panel-head { gap: 16px; margin-bottom: 14px; }
+  .anchors { gap: 16px; margin-bottom: 22px; }
+  .anchor { padding: 12px 20px; min-width: 15rem; }
+  .kv { gap: 12px 32px; }
+  .note, .caveat-banner { padding: 12px 16px; margin-bottom: 20px; }
+  .cols-2, .cols-3 { gap: 22px; }
+
+  // Tables: same columns and rows, taller rows and more air; they scroll inside .table-wrap when wider than it.
+  table.grid th, table.grid td { padding: .5em .7em; }
+  table.grid td.name { max-width: 22rem; }
+
+  footer { padding: 16px 28px; gap: 10px 28px; }
+}
+
+// One focused column until the screen is wide enough for two readable ones.
+@media (max-width: 2200px) {
+  :root[data-density='comfort'] .cols-2, :root[data-density='comfort'] .cols-3 { grid-template-columns: 1fr; }
+}
+@media (min-width: 2201px) {
+  :root[data-density='comfort'] .cols-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+// Phones and narrow windows: a little smaller than desktop comfort, header scrolls away, panels edge to edge.
+@media (max-width: 760px) {
+  :root[data-density='comfort'] {
+    font-size: 18px;
+    header.top { padding: 8px 12px; gap: 8px 12px; }
+    header nav { width: 100%; }
+    header .spacer { display: none; }
+    main { padding: 12px 8px 24px; }
+    nav.subnav { padding: 6px 8px; flex-wrap: nowrap; overflow-x: auto; }
+    .panel { padding: 12px 12px; margin-bottom: 14px; }
+    .anchor { min-width: 0; flex: 1 1 10rem; }
+    footer { padding: 12px; }
+  }
+}

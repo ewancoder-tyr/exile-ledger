@@ -1,0 +1,112 @@
+// Aliases over the generated OpenAPI types (schema.d.ts, `npm run gen:api`). No hand-written DTOs.
+import type { components } from './schema';
+
+type S = components['schemas'];
+
+export type StatusDto = S['StatusDto'];
+export type LeagueDto = S['LeagueDto'];
+export type AnchorDto = S['AnchorDto'];
+export type ItemRowDto = S['ItemRowDto'];
+export type OverviewDto = S['OverviewDto'];
+export type MoverRowDto = S['MoverRowDto'];
+export type AdviceDto = S['AdviceDto'];
+export type AdvicePickDto = S['AdvicePickDto'];
+export type AdviceMode = 'now' | 'launch';
+export type PointDto = S['PointDto'];
+export type EnvelopePointDto = S['EnvelopePointDto'];
+export type LeagueSeriesDto = S['LeagueSeriesDto'];
+export type CurveDto = S['CurveDto'];
+export type CandleDto = S['CandleDto'];
+export type StatPointDto = S['StatPointDto'];
+export type QuoteDto = S['QuoteDto'];
+export type ItemDetailDto = S['ItemDetailDto'];
+export type PhaseDto = S['PhaseDto'];
+export type PhaseLevelDto = S['PhaseLevelDto'];
+export type PhaseMoveDto = S['PhaseMoveDto'];
+export type LifecycleRowDto = S['LifecycleRowDto'];
+export type LifecycleDto = S['LifecycleDto'];
+export type LeaguePhaseValueDto = S['LeaguePhaseValueDto'];
+export type LeagueLifecycleDto = S['LeagueLifecycleDto'];
+export type LifecycleItemDto = S['LifecycleItemDto'];
+export type LeagueCurvesDto = S['LeagueCurvesDto'];
+export type LeagueCurveDto = S['LeagueCurveDto'];
+export type CurvePointDto = S['CurvePointDto'];
+export type BandPointDto = S['BandPointDto'];
+export type PastLeagueCurveDto = S['PastLeagueCurveDto'];
+export type PastPointDto = S['PastPointDto'];
+export type HoldDto = S['HoldDto'];
+export type EventEffectDto = S['EventEffectDto'];
+export type LongTermRowDto = S['LongTermRowDto'];
+export type LeagueMarkerDto = S['LeagueMarkerDto'];
+export type LongTermDto = S['LongTermDto'];
+
+// Player: profile, holdings, Today, loot, unique economy, screener
+export type MilestoneDto = S['MilestoneDto'];
+export type ProfileDto = S['ProfileDto'];
+export type ContextDto = S['ContextDto'];
+export type HoldingDto = S['HoldingDto'];
+export type HoldingsDto = S['HoldingsDto'];
+export type HoldingInputDto = S['HoldingInputDto'];
+export type SaveHoldingsDto = S['SaveHoldingsDto'];
+export type ParsedHoldingDto = S['ParsedHoldingDto'];
+export type ParseResultDto = S['ParseResultDto'];
+export type ItemNameDto = S['ItemNameDto'];
+export type TodayActionDto = S['TodayActionDto'];
+export type WatchDto = S['WatchDto'];
+export type TodayDto = S['TodayDto'];
+export type LootEntryDto = S['LootEntryDto'];
+export type LootDto = S['LootDto'];
+export type PriceCheckDto = S['PriceCheckDto'];
+export type UniqueRowDto = S['UniqueRowDto'];
+export type UniquesDto = S['UniquesDto'];
+export type UniquePointDto = S['UniquePointDto'];
+export type UniqueHistoryDto = S['UniqueHistoryDto'];
+export type PriorDto = S['PriorDto'];
+export type ScreenerRowDto = S['ScreenerRowDto'];
+export type ScreenerDto = S['ScreenerDto'];
+export type StoreDto = S['StoreDto'];
+export type StoreRowDto = S['StoreRowDto'];
+export type DecideDto = S['DecideDto'];
+export type DecideRowDto = S['DecideRowDto'];
+export type CompareDto = S['CompareDto'];
+export type DecideThresholdsDto = S['DecideThresholdsDto'];
+export type RulesDto = S['RulesDto'];
+export type CompareSeriesDto = S['CompareSeriesDto'];
+export type CaveatDto = S['CaveatDto'];
+export type Objective = 'accumulate' | 'preserve' | 'burn';
+
+// Cross-league backtest: how often the site's predictions were right in past leagues
+export type AccuracyDto = S['AccuracyDto'];
+export type BacktestDto = S['BacktestDto'];
+export type ItemTrackDto = S['ItemTrackDto'];
+export type TrackPointDto = S['TrackPointDto'];
+export type TrackPickDto = S['TrackPickDto'];
+export type BacktestMode = 'loo' | 'forward';
+
+// Account: sign-in, sessions, Telegram link, web push
+export type AuthConfigDto = S['AuthConfigDto'];
+export type MeDto = S['MeDto'];
+export type GoogleSignInDto = S['GoogleSignInDto'];
+export type SessionDto = S['SessionDto'];
+export type TelegramStatusDto = S['TelegramStatusDto'];
+export type TelegramLinkDto = S['TelegramLinkDto'];
+export type PushKeyDto = S['PushKeyDto'];
+export type PushSubscriptionDto = S['PushSubscriptionDto'];
+export type PushTestDto = S['PushTestDto'];
+
+export type Interval = '1h' | '4h' | '1d';
+export type Numeraire = 'div' | 'ex' | 'chaos';
+export type Segment = 'permanent' | 'all';
+export type MoverWindow = '24h' | '3d' | '7d' | '14d';
+export const MOVER_WINDOWS: readonly MoverWindow[] = ['24h', '3d', '7d', '14d'];
+export type DataHealthDto = S['DataHealthDto'];
+export type DataSourceDto = S['DataSourceDto'];
+export type LookupHitDto = S['LookupHitDto'];
+export type LookupParsedDto = S['LookupParsedDto'];
+export type LookupDto = S['LookupDto'];
+export type LookupPointDto = S['LookupPointDto'];
+export type LookupMoveDto = S['LookupMoveDto'];
+export type LookupDossierDto = S['LookupDossierDto'];
+export type LookupAnswerDto = S['LookupAnswerDto'];
+export type LookupStepDto = S['LookupStepDto'];
+export type LookupConvertDto = S['LookupConvertDto'];

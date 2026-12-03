@@ -1,0 +1,256 @@
+using Dapper;
+using Ledger.Core;
+using Ledger.Core.Analytics;
+
+namespace Ledger.App.Api;
+
+/// <summary>
+/// Decide: every asset (exchange items, uniques, non-unique bases) with one verdict against the same yardstick, and the
+/// purchasing-power comparison of any assets by league age. Reads precomputed tables and snapshots only.
+/// </summary>
+public sealed partial class PlayerApi
+{
+    /// <summary>A unique counts as liquid (can be bought or sold quickly) with at least this many listings.</summary>
+    public const int UniqueLiquidListings = 20;
+
+    private static string UniqueKey(string name, string? baseType) => $"u:{name}|{baseType}";
+
+    /// <summary>Past-league moves from <paramref name="from"/> to every later phase: exchange items by id, uniques by (name, base).</summary>
+    private async Task<(Dictionary<int, Dictionary<int, AssetPrior>> Currency, Dictionary<(string, string), Dictionary<int, AssetPrior>> Uniques)>
+        MovesFromAsync(bool hardcore, int from, CancellationToken ct)
+    {
+        await using var c = await db.OpenAsync(ct);
+        var cur = await c.QueryAsync<(int item, short to, double md, double lo, double hi, short n, float agree)>(new CommandDefinition("""
+            SELECT item_id, to_phase, median_div, lo_div, hi_div, n, agree FROM lifecycle_move WHERE hardcore = @hardcore AND from_phase = @from
+            """, new { hardcore, from = (short)from }, cancellationToken: ct));
+        var uni = await c.QueryAsync<(string name, string baseType, short to, double md, double lo, double hi, short n, float agree)>(new CommandDefinition("""
+            SELECT s.name, s.base_type, m.to_phase, m.median_div, m.lo_div, m.hi_div, m.n, m.agree
+            FROM unique_lifecycle_move m JOIN scout_unique s ON s.scout_id = m.scout_id WHERE m.hardcore = @hardcore AND m.from_phase = @from
+            """, new { hardcore, from = (short)from }, cancellationToken: ct));
+        var currency = new Dictionary<int, Dictionary<int, AssetPrior>>();
+        foreach (var r in cur)
+            (currency.TryGetValue(r.item, out var d) ? d : currency[r.item] = [])[r.to] = new AssetPrior(r.md, r.lo, r.hi, r.n, r.agree);
+        var uniques = new Dictionary<(string, string), Dictionary<int, AssetPrior>>();
+        foreach (var r in uni)
+        {
+            var k = (r.name.ToLowerInvariant(), r.baseType.ToLowerInvariant());
+            (uniques.TryGetValue(k, out var d) ? d : uniques[k] = [])[r.to] = new AssetPrior(r.md, r.lo, r.hi, r.n, r.agree);
+        }
+        return (currency, uniques);
+    }
+
+    /// <summary>The Decide reason for a wanted base at the player's league age and horizon: its verdict plus when to sell.</summary>
+    private async Task<string> BaseTimingAsync(Ctx ctx, BaseRef hit, Decision verdict, string why, CancellationToken ct)
+    {
+        var from = ctx.FromPhase;
+        var target = ctx.ToOrNext;
+        var (curMoves, _) = await MovesFromAsync(ctx.Hardcore, from.Index, ct);
+        var ex = await ExaltedIdAsync(ct) is { } exId ? curMoves.GetValueOrDefault(exId) : null;
+        var asset = new Asset("b:" + hit.BaseType, AssetKind.Base, null, hit.BaseType, hit.ItemClass, null, false, false, null, false,
+            BaseLifecycle.From(hit.ItemClass, from.Index, ex), (verdict, why));
+        return Decide.One(asset, new DecideInput(from.Index, target, null, 0, 0, "", null, ctx.Rules)).Reason;
+    }
+
+    /// <summary>Every asset with its verdict over the context's span and rules (the same ones every page uses).</summary>
+    public async Task<DecideDto> DecideAsync(int? user, CancellationToken ct) => (await DecideCoreAsync(user, ct)).Dto;
+
+    private sealed record DecideResult(DecideDto Dto, IReadOnlyList<AssetDecision> Decisions, Ctx Ctx, StoreCore? Store);
+
+    private async Task<DecideResult> DecideCoreAsync(int? user, CancellationToken ct)
+    {
+        var ctx = await ContextAsync(user, ct);
+        var from = ctx.FromPhase;
+        var horizon = ctx.Dto.Horizon is { } hl && ctx.Dto.HorizonDay is { } hd ? new Horizon(hd, hl) : null;
+        var target = Lifecycle.Phases[ctx.ToOrNext];
+        var hardcore = ctx.Hardcore;
+
+        var store = await StoreCoreAsync(ctx, ct);
+        var (_, priceLeague, _, exPerDiv, uniques, currency, basis) = await CandidatesAsync(ctx, ct);
+        var divId = await DivineIdAsync(ct) ?? 0;
+        int? exId = await ExaltedIdAsync(ct), chaosId = await ChaosIdAsync(ct);
+        var (curMoves, uniMoves) = await MovesFromAsync(hardcore, from.Index, ct);
+        var caveats = await caveatRepo.ActiveAsync(ct);
+        var staleItems = caveats.Where(c => c.ItemId is not null && Caveats.DropsHistory(c.Effect)).Select(c => c.ItemId!.Value).ToHashSet();
+        var staleUniques = caveats.Where(c => c.UniqueName is not null && Caveats.DropsHistory(c.Effect))
+            .Select(c => c.UniqueName!.ToLowerInvariant()).ToHashSet();
+        var held = user is { } u ? (await player.HoldingsAsync(u, ct)).ToDictionary(h => h.ItemId, h => h.Qty) : [];
+        var divVsBasket = store?.Cmp.Rows.FirstOrDefault(r => r.ItemId == divId)?.VsBasket is { } dvb && double.IsFinite(dvb) ? dvb : (double?)null;
+        var divineKey = $"c:{divId}";
+        var storeKey = store?.Best is { } best && best.ItemId != divId ? $"c:{best.ItemId}" : null;
+        // Purchasing power and "what is left of the move" come from the where-to-hold comparison when it has the item, so
+        // the two pages show the same numbers for the same span.
+        var storeRows = store?.Cmp.Rows.ToDictionary(r => r.ItemId) ?? [];
+        Dictionary<int, AssetPrior> Moves(int id)
+        {
+            var m = curMoves.GetValueOrDefault(id) ?? [];
+            if (!storeRows.TryGetValue(id, out var sr) || sr.MovedSoFar is not { } so) return m;
+            return m.ToDictionary(kv => kv.Key, kv => kv.Value with
+            {
+                Median = StoreOfValue.Remaining(kv.Value.Median, so), Lo = StoreOfValue.Remaining(kv.Value.Lo, so), Hi = StoreOfValue.Remaining(kv.Value.Hi, so),
+            });
+        }
+
+        var assets = new List<(Asset a, string? baseType, string? liquidity, string? icon, string? uniqueKey)>
+        {
+            (new Asset(divineKey, AssetKind.Currency, divId, "Divine Orb", "Currency", 1, true, true, null, false, new Dictionary<int, AssetPrior>()),
+                null, Loc.T("the numeraire", "мера стоимости"), null, null),
+        };
+        foreach (var c in currency.Where(c => c.ItemId is { } id && id != divId))
+        {
+            var id = c.ItemId!.Value;
+            var vol = store?.Live.TryGetValue(id, out var r) == true ? r.Vol24hDiv : (double?)null;
+            assets.Add((new Asset($"c:{id}", AssetKind.Currency, id, c.Name, c.Group, c.ValueDiv, store?.Liquid(id) ?? false,
+                id == exId || id == chaosId, null, staleItems.Contains(id), Moves(id)),
+                null, vol is { } v ? Loc.T($"{v:0} Div/day traded", $"{v:0} Div/день оборот") : null, null, null));
+        }
+        // Uniques: one row per (name, base); corrupted variants are priced separately and never drop, so they are left out.
+        foreach (var g in uniques.Where(x => !x.c.Corrupted).GroupBy(x => UniqueKey(x.c.Name, x.c.BaseType)))
+        {
+            var (c, key) = g.MaxBy(x => x.c.Listings ?? 0);
+            var listings = c.Listings ?? 0;
+            assets.Add((new Asset(g.Key, AssetKind.Unique, null, c.Name, c.Group, c.ValueDiv, listings >= UniqueLiquidListings, false,
+                Loot.UniqueSuspect(c.Listings, c.ValueDiv), staleUniques.Contains(c.Name.ToLowerInvariant()),
+                uniMoves.GetValueOrDefault((c.Name.ToLowerInvariant(), (c.BaseType ?? "").ToLowerInvariant())) ?? []),
+                c.BaseType, Loc.T($"{listings} listings", $"{listings} {Loc.Plural(listings, "лот", "лота", "лотов")}"), c.Icon, key));
+        }
+        // Uniques with history but no price at this league day (endgame chase items before launch): listed, so they can be
+        // looked up and compared; their verdict is "check".
+        var seen = assets.Select(x => x.a.Key.ToLowerInvariant()).ToHashSet();
+        await using (var c = await db.OpenAsync(ct))
+            foreach (var (name, baseType, category, icon) in await c.QueryAsync<(string, string, string, string?)>(new CommandDefinition(
+                         "SELECT name, base_type, category, icon FROM scout_unique", cancellationToken: ct)))
+            {
+                var key = UniqueKey(name, baseType);
+                if (!seen.Add(key.ToLowerInvariant())) continue;
+                assets.Add((new Asset(key, AssetKind.Unique, null, name, category, null, false, false, null, staleUniques.Contains(name.ToLowerInvariant()),
+                    uniMoves.GetValueOrDefault((name.ToLowerInvariant(), baseType.ToLowerInvariant())) ?? []), baseType, Loc.T("no price yet", "цены пока нет"), icon, null));
+            }
+        foreach (var b in NonUnique.Bases)
+            assets.Add((new Asset($"b:{b.BaseType}|{b.MinItemLevel}", AssetKind.Base, null, b.BaseType, b.ItemClass, null, false, false, null, false,
+                BaseLifecycle.From(b.ItemClass, from.Index, exId is { } xid ? curMoves.GetValueOrDefault(xid) : null), (b.Verdict, Loc.T($"{(b.MinItemLevel is { } m ? $"Item level {m}+: " : "")}{b.Why}. No price feed for bases: check the trade site. Confidence {b.Confidence}.",
+                    $"{(b.MinItemLevel is { } rm ? $"Уровень предмета {rm}+: " : "")}{NonUnique.Tr(b.Why)}. Цен на базы нет: проверьте сайт торговли. Уверенность: {NonUnique.ConfidenceText(b.Confidence)}."))),
+                b.BaseType, null, null, null));
+
+        var rules = ctx.Rules;
+        var minSellDiv = exPerDiv > 0 ? ctx.Profile.LootMinEx / exPerDiv : 0;
+        var input = new DecideInput(from.Index, target.Index, divVsBasket, minSellDiv, exPerDiv, divineKey, storeKey, rules);
+        var extra = assets.ToDictionary(x => x.a.Key);
+        var decisions = Decide.Run(assets.Select(x => x.a), input);
+        var rows = decisions.Select(d =>
+        {
+            var x = extra[d.Asset.Key];
+            static double? F(double? v) => v is { } y && double.IsFinite(y) ? y : null;
+            double? qty = d.Asset.ItemId is { } iid && held.TryGetValue(iid, out var q) ? q : null;
+            double? power = d.Asset.ItemId is { } pid && storeRows.TryGetValue(pid, out var sr) && double.IsFinite(sr.VsBasket) ? sr.VsBasket : d.VsBasket;
+            return new DecideRowDto(d.Asset.Key, d.Asset.Kind.ToString().ToLowerInvariant(), d.Asset.ItemId, d.Asset.Name, x.baseType, d.Asset.Group,
+                F(d.Asset.PriceDiv), d.Asset.PriceDiv * exPerDiv, d.Decision.ToString(), Decide.Label(d.Decision), d.Reason,
+                F(d.ToHorizon?.Median), F(d.ToHorizon?.Lo), F(d.ToHorizon?.Hi), d.ToHorizon?.N, d.ToHorizon?.Agree, F(power),
+                d.SellPhase is { } sp ? Lifecycle.Phases[sp].Label : null, d.Asset.Liquid, x.liquidity, qty, qty * d.Asset.PriceDiv,
+                d.Asset.Suspect, x.icon, x.uniqueKey,
+                F(d.Outlook?.Expected), F(d.Outlook?.Net), F(d.Outlook?.WorstNet), d.Outlook?.Confidence,
+                d.Asset.ItemId is { } vid && store?.Live.TryGetValue(vid, out var lr) == true ? lr.Vol24hDiv : null);
+        }).ToList();
+        var counts = rows.GroupBy(r => (r.Decision, r.Label)).Select(g => new DecideCountDto(g.Key.Decision, g.Key.Label, g.Count())).ToList();
+        var span = $"{from.Label} → {target.Label}" + (horizon is null ? "" : Loc.T($" (your horizon: {horizon.Label})", $" (ваш горизонт: {horizon.Label})"));
+        var summary = divVsBasket is { } dv
+            ? Loc.T($"Over {span}, Divines usually {(dv < 0 ? "lose" : "gain")} {Math.Abs(dv):P0} of purchasing power. Every row is measured the same way, so you can compare anything with anything.",
+                $"За период {span} Divine обычно {(dv < 0 ? "теряет" : "прибавляет")} {Math.Abs(dv):P0} покупательной способности. Каждая строка измерена одинаково, так что сравнивать можно что угодно с чем угодно.")
+            : Loc.T($"Over {span}. Purchasing power of Divines unknown for this span (too little history).",
+                $"Период {span}. Покупательная способность Divine за этот период неизвестна (слишком мало истории).");
+        var dto = new DecideDto(ctx.Dto, from.Label, target.Label, horizon?.Label, divVsBasket, minSellDiv, exPerDiv, priceLeague, basis, summary, counts, rows,
+            NonUnique.Rules.Select(r => new LootRuleDto(NonUnique.Tr(r.AppliesTo), NonUnique.Tr(r.Rule), Decide.Label(r.Verdict), r.Confidence, r.Source)).ToList(),
+            ctx.Dto.Thresholds, ctx.Dto.Defaults);
+        return new DecideResult(dto, decisions, ctx, store);
+    }
+
+    // ---- Compare: purchasing power by league age ----
+
+    public const int MaxCompare = 8;
+
+    /// <summary>
+    /// For each asset: its typical price in Divines per lifecycle phase (median over past leagues), and the same as an
+    /// index of purchasing power (100 at the first phase it has a price), using the Divine's own change against a basket of
+    /// everything traded. The Divine's line is that change itself.
+    /// </summary>
+    public async Task<CompareDto> CompareAsync(int? user, IReadOnlyList<string> keys, CancellationToken ct)
+    {
+        var ctx = await ContextAsync(user, ct);
+        var hardcore = ctx.Hardcore;
+        int? divId = await DivineIdAsync(ct), exId = await ExaltedIdAsync(ct), chaosId = await ChaosIdAsync(ct);
+        var phases = Lifecycle.Phases;
+        await using var c = await db.OpenAsync(ct);
+
+        // Divine purchasing power per phase, from phase 0, through the store-of-value basket.
+        var values = (await c.QueryAsync<(int league, int item, short phase, double pd, double pe, double vol, int hours, string? suspect)>(new CommandDefinition("""
+            SELECT v.league_id, v.item_id, v.phase, v.price_div, v.price_ex, v.vol_div, v.hours_traded, v.suspect
+            FROM lifecycle_value v JOIN league l ON l.id = v.league_id WHERE l.hardcore = @hardcore
+            """, new { hardcore }, cancellationToken: ct))).ToList();
+        var leagues = values.GroupBy(r => r.league).Select(g => (IReadOnlyDictionary<int, IReadOnlyList<PhaseValue>>)g.GroupBy(r => r.item)
+            .ToDictionary(x => x.Key, x => (IReadOnlyList<PhaseValue>)x.Select(r => new PhaseValue(r.phase, r.pd, r.pe, r.vol, r.hours, r.suspect)).ToList())).ToList();
+        var power = new double?[phases.Count];
+        power[0] = 1;
+        if (divId is { } d && exId is { } e && chaosId is { } ch)
+            for (var k = 1; k < phases.Count; k++)
+            {
+                var row = StoreOfValue.Compare(leagues, 0, k, d, e, ch).Rows.FirstOrDefault(r => r.ItemId == d);
+                power[k] = row is { VsBasket: var vb } && double.IsFinite(vb) ? 1 + vb : null;
+            }
+
+        var series = new List<CompareSeriesDto>();
+        var names = await ItemNamesAsync(ct);
+        foreach (var key in keys.Distinct().Take(MaxCompare))
+        {
+            var prices = new double?[phases.Count];
+            var n = new int[phases.Count];
+            string name;
+            if (key.StartsWith("c:", StringComparison.Ordinal) && int.TryParse(key[2..], out var id))
+            {
+                name = names.TryGetValue(id, out var nm) ? nm.Name : $"#{id}";
+                if (id == divId) { for (var k = 0; k < phases.Count; k++) { prices[k] = 1; n[k] = leagues.Count; } }
+                else
+                    foreach (var r in await c.QueryAsync<(short phase, double div, short n)>(new CommandDefinition("""
+                        SELECT phase, median_div, n FROM lifecycle_agg WHERE hardcore = @hardcore AND item_id = @id
+                        """, new { hardcore, id }, cancellationToken: ct)))
+                    { prices[r.phase] = r.div; n[r.phase] = r.n; }
+            }
+            else if (key.StartsWith("u:", StringComparison.Ordinal) && key.IndexOf('|') is var bar and > 2)
+            {
+                name = key[2..bar];
+                var baseType = key[(bar + 1)..];
+                var days = await c.QueryAsync<(int league, double age, double div)>(new CommandDefinition("""
+                    SELECT d.league_id, (d.day - coalesce(l.start_utc, l.first_hour)::date)::float8 + 0.5, d.avg_div
+                    FROM scout_unique_day d JOIN scout_unique s ON s.scout_id = d.scout_id JOIN league l ON l.id = d.league_id
+                    WHERE lower(s.name) = lower(@name) AND lower(s.base_type) = lower(@baseType) AND l.hardcore = @hardcore
+                      AND d.avg_div IS NOT NULL AND d.listings >= @min
+                    """, new { name, baseType, hardcore, min = Ledger.Ingest.Scout.ScoutSync.MinListings }, cancellationToken: ct));
+                foreach (var p in phases)
+                {
+                    var perLeague = days.Where(x => p.Contains(x.age)).GroupBy(x => x.league)
+                        .Select(g => Indicators.Median([.. g.Select(x => x.div)])).ToList();
+                    if (perLeague.Count == 0) continue;
+                    prices[p.Index] = Indicators.Median([.. perLeague]);
+                    n[p.Index] = perLeague.Count;
+                }
+            }
+            else continue;
+
+            var idx = new double?[phases.Count];
+            double? baseVal = null;
+            for (var k = 0; k < phases.Count; k++)
+            {
+                if (prices[k] is not { } pk || power[k] is not { } pw) continue;
+                var v = pk * pw;
+                baseVal ??= v;
+                idx[k] = 100 * v / baseVal.Value;
+            }
+            series.Add(new CompareSeriesDto(key, name, prices, idx, n));
+        }
+        return new CompareDto(phases.Select(p => p.Label).ToList(), phases.Select(p => p.ToDay is { } to ? (p.FromDay + to) / 2.0 : p.FromDay + 30.0).ToList(), power.Select(p => p * 100).ToList(), series,
+            Loc.T("Typical price per phase is the median over past leagues (uniques: poe2scout asking prices). Purchasing power = price in Divines × " +
+            "the Divine's own change against a volume-weighted basket of everything traded on the exchange, 100 at the first phase with a price. " +
+            "Different phases can rest on different leagues; few leagues, so read the shape, not the decimals.",
+                "Типичная цена в фазе — медиана по прошлым лигам (уникальные: запрашиваемые цены poe2scout). Покупательная способность = цена в Divine × " +
+                "собственное изменение Divine относительно взвешенной по объёму корзины всего, что торгуется на бирже; 100 в первой фазе с ценой. " +
+                "Разные фазы могут опираться на разные лиги; лиг мало, так что смотрите на форму, а не на десятые доли."));
+    }
+}

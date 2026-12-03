@@ -1,0 +1,6683 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "Ledger.App | v1",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:33309/"
+    }
+  ],
+  "paths": {
+    "/api/status": {
+      "get": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatusDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/leagues": {
+      "get": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LeagueDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/leagues/{leagueId}/overview": {
+      "get": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "parameters": [
+          {
+            "name": "leagueId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "minVolDiv",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "window",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OverviewDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/leagues/{leagueId}/advice": {
+      "get": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "parameters": [
+          {
+            "name": "leagueId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "mode",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "minVolDiv",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "top",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdviceDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/leagues/{leagueId}/items": {
+      "get": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "parameters": [
+          {
+            "name": "leagueId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "maxAgeHours",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ItemRowDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/leagues/{leagueId}/index/{name}": {
+      "get": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "parameters": [
+          {
+            "name": "leagueId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PointDto"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/leagues/{leagueId}/curve/{series}": {
+      "get": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "parameters": [
+          {
+            "name": "leagueId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "series",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurveDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/leagues/{leagueId}/items/{itemId}": {
+      "get": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "parameters": [
+          {
+            "name": "leagueId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemDetailDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/leagues/{leagueId}/items/{itemId}/candles": {
+      "get": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "parameters": [
+          {
+            "name": "leagueId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "interval",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "numeraire",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CandleDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/leagues/{leagueId}/items/{itemId}/stats": {
+      "get": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "parameters": [
+          {
+            "name": "leagueId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StatPointDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/lifecycle": {
+      "get": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "parameters": [
+          {
+            "name": "hardcore",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LifecycleDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/lifecycle/{itemId}": {
+      "get": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "parameters": [
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "hardcore",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LifecycleItemDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/lifecycle/{itemId}/curves": {
+      "get": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "parameters": [
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "hardcore",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeagueCurvesDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/longterm": {
+      "get": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "parameters": [
+          {
+            "name": "hardcore",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "segment",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LongTermDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/item-names": {
+      "get": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ItemNameDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/context": {
+      "get": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContextDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/config": {
+      "get": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthConfigDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/google": {
+      "post": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoogleSignInDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/signout": {
+      "post": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/me": {
+      "get": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/push/key": {
+      "get": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushKeyDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backtest": {
+      "get": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BacktestDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backtest/item/{itemId}": {
+      "get": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "parameters": [
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemTrackDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/backtest/unique": {
+      "get": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "baseType",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemTrackDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/caveats": {
+      "get": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CaveatDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/store": {
+      "get": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/health/data": {
+      "get": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataHealthDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/decide": {
+      "get": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecideDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/lookup": {
+      "get": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "key",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LookupDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/lookup/index": {
+      "get": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LookupHitDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/compare": {
+      "get": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "parameters": [
+          {
+            "name": "keys",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompareDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/uniques": {
+      "get": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UniquesDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/uniques/history": {
+      "get": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "parameters": [
+          {
+            "name": "key",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UniqueHistoryDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/leagues/{leagueId}/screener": {
+      "get": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "parameters": [
+          {
+            "name": "leagueId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreenerDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/profile": {
+      "get": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/holdings": {
+      "get": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoldingsDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveHoldingsDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoldingsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/holdings/parse": {
+      "post": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ParseTextDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParseResultDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/today": {
+      "get": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TodayDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/loot": {
+      "get": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "parameters": [
+          {
+            "name": "level",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LootDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pricecheck": {
+      "post": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ParseTextDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceCheckDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/lootfilter/info": {
+      "get": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LootFilterInfoDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/lootfilter": {
+      "get": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "parameters": [
+          {
+            "name": "minEx",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "strictness",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/lootfilter/install": {
+      "post": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "parameters": [
+          {
+            "name": "minEx",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "strictness",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/me/lang": {
+      "put": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LangDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/me/sessions": {
+      "get": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SessionDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/me/sessions/{id}": {
+      "delete": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/me/telegram": {
+      "get": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelegramStatusDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/me/telegram/link": {
+      "post": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelegramLinkDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/push/subscribe": {
+      "post": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushSubscriptionDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/push/unsubscribe": {
+      "post": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushSubscriptionDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/push/test": {
+      "post": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushTestDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AccuracyDto": {
+        "required": [
+          "kind",
+          "mode",
+          "from",
+          "to",
+          "predictions",
+          "leagues",
+          "directionHit",
+          "confident",
+          "confidentHit",
+          "coverage",
+          "errP10",
+          "errMedian",
+          "errP90",
+          "medianAbsError",
+          "buys",
+          "buyHit",
+          "buyMedianGain",
+          "buyWorstGain",
+          "sells",
+          "sellHit",
+          "sellMedianSaved",
+          "currencyCalls",
+          "currencyHit",
+          "holdSwitches",
+          "holdSwitchWins",
+          "holdSwitchMedianNet",
+          "summary"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "predictions": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "leagues": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "directionHit": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "confident": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "confidentHit": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "coverage": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "errP10": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "errMedian": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "errP90": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "medianAbsError": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "buys": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "buyHit": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "buyMedianGain": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "buyWorstGain": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "sells": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sellHit": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "sellMedianSaved": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "currencyCalls": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "currencyHit": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "holdSwitches": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "holdSwitchWins": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "holdSwitchMedianNet": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "summary": {
+            "type": "string"
+          }
+        }
+      },
+      "AdviceDto": {
+        "required": [
+          "league",
+          "mode",
+          "ageDays",
+          "horizon",
+          "basis",
+          "basisLeagues",
+          "minVolDivPerDay",
+          "currency",
+          "buy",
+          "sell"
+        ],
+        "type": "object",
+        "properties": {
+          "league": {
+            "$ref": "#/components/schemas/LeagueDto"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "ageDays": {
+            "type": "number",
+            "format": "double"
+          },
+          "horizon": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "basis": {
+            "type": "string"
+          },
+          "basisLeagues": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "minVolDivPerDay": {
+            "type": "number",
+            "format": "double"
+          },
+          "currency": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdvicePickDto"
+            }
+          },
+          "buy": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdvicePickDto"
+            }
+          },
+          "sell": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdvicePickDto"
+            }
+          },
+          "accuracy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AccuracyDto"
+              }
+            ]
+          }
+        }
+      },
+      "AdviceFactorDto": {
+        "required": [
+          "name",
+          "contribution",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "contribution": {
+            "type": "number",
+            "format": "double"
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "AdvicePickDto": {
+        "required": [
+          "itemId",
+          "name",
+          "category",
+          "score",
+          "headline",
+          "expectedMedian",
+          "horizon",
+          "priceDiv",
+          "priceEx",
+          "volDivPerDay",
+          "factors"
+        ],
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "score": {
+            "type": "number",
+            "format": "double"
+          },
+          "headline": {
+            "type": "string"
+          },
+          "expectedMedian": {
+            "type": "number",
+            "format": "double"
+          },
+          "horizon": {
+            "type": "string"
+          },
+          "priceDiv": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "priceEx": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "volDivPerDay": {
+            "type": "number",
+            "format": "double"
+          },
+          "factors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdviceFactorDto"
+            }
+          }
+        }
+      },
+      "AnchorDto": {
+        "required": [
+          "name",
+          "value",
+          "chg24h",
+          "unit"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "value": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "chg24h": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "unit": {
+            "type": "string"
+          }
+        }
+      },
+      "AuthConfigDto": {
+        "required": [
+          "googleClientId",
+          "authDisabled"
+        ],
+        "type": "object",
+        "properties": {
+          "googleClientId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "authDisabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "BacktestDto": {
+        "required": [
+          "computedAt",
+          "leagues",
+          "method",
+          "spans"
+        ],
+        "type": "object",
+        "properties": {
+          "computedAt": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "leagues": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "method": {
+            "type": "string"
+          },
+          "spans": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccuracyDto"
+            }
+          }
+        }
+      },
+      "BandPointDto": {
+        "required": [
+          "day",
+          "median",
+          "lo",
+          "hi",
+          "n"
+        ],
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "median": {
+            "type": "number",
+            "format": "double"
+          },
+          "lo": {
+            "type": "number",
+            "format": "double"
+          },
+          "hi": {
+            "type": "number",
+            "format": "double"
+          },
+          "n": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "CandleDto": {
+        "required": [
+          "t",
+          "o",
+          "h",
+          "l",
+          "c",
+          "volItem",
+          "volEx",
+          "stock"
+        ],
+        "type": "object",
+        "properties": {
+          "t": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "o": {
+            "type": "number",
+            "format": "double"
+          },
+          "h": {
+            "type": "number",
+            "format": "double"
+          },
+          "l": {
+            "type": "number",
+            "format": "double"
+          },
+          "c": {
+            "type": "number",
+            "format": "double"
+          },
+          "volItem": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "volEx": {
+            "type": "number",
+            "format": "double"
+          },
+          "stock": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "CaveatDto": {
+        "required": [
+          "id",
+          "itemId",
+          "itemName",
+          "uniqueName",
+          "effect",
+          "note",
+          "source",
+          "url",
+          "patch",
+          "historyApplies"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "itemId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "itemName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "uniqueName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "effect": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "source": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "url": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "patch": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "historyApplies": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CompareDto": {
+        "required": [
+          "phases",
+          "days",
+          "divPower",
+          "series",
+          "note"
+        ],
+        "type": "object",
+        "properties": {
+          "phases": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "divPower": {
+            "type": "array",
+            "items": {
+              "type": [
+                "null",
+                "number"
+              ],
+              "format": "double"
+            }
+          },
+          "series": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CompareSeriesDto"
+            }
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      },
+      "CompareSeriesDto": {
+        "required": [
+          "key",
+          "name",
+          "priceDiv",
+          "power",
+          "leagues"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "priceDiv": {
+            "type": "array",
+            "items": {
+              "type": [
+                "null",
+                "number"
+              ],
+              "format": "double"
+            }
+          },
+          "power": {
+            "type": "array",
+            "items": {
+              "type": [
+                "null",
+                "number"
+              ],
+              "format": "double"
+            }
+          },
+          "leagues": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        }
+      },
+      "ContextDto": {
+        "required": [
+          "profile",
+          "league",
+          "leagueName",
+          "pending",
+          "start",
+          "ageDays",
+          "phaseLabel",
+          "horizon",
+          "horizonDay",
+          "exPerDiv",
+          "asOf",
+          "serverTime",
+          "dataLeagueId",
+          "fromPhase",
+          "toPhase",
+          "spanLabel",
+          "customSpan",
+          "thresholds",
+          "defaults",
+          "phases",
+          "leaguePicked"
+        ],
+        "type": "object",
+        "properties": {
+          "profile": {
+            "$ref": "#/components/schemas/ProfileDto"
+          },
+          "league": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LeagueDto"
+              }
+            ]
+          },
+          "leagueName": {
+            "type": "string"
+          },
+          "pending": {
+            "type": "boolean"
+          },
+          "start": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "ageDays": {
+            "type": "number",
+            "format": "double"
+          },
+          "phaseLabel": {
+            "type": "string"
+          },
+          "horizon": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "horizonDay": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "exPerDiv": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "asOf": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "serverTime": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "dataLeagueId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "fromPhase": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "toPhase": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "spanLabel": {
+            "type": "string"
+          },
+          "customSpan": {
+            "type": "boolean"
+          },
+          "thresholds": {
+            "$ref": "#/components/schemas/DecideThresholdsDto"
+          },
+          "defaults": {
+            "$ref": "#/components/schemas/DecideThresholdsDto"
+          },
+          "phases": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PhaseDto"
+            }
+          },
+          "leaguePicked": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CurveDto": {
+        "required": [
+          "series",
+          "ageNowH",
+          "current",
+          "envelope",
+          "pastLeagues"
+        ],
+        "type": "object",
+        "properties": {
+          "series": {
+            "type": "string"
+          },
+          "ageNowH": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "current": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PointDto"
+            }
+          },
+          "envelope": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EnvelopePointDto"
+            }
+          },
+          "pastLeagues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeagueSeriesDto"
+            }
+          }
+        }
+      },
+      "CurvePointDto": {
+        "required": [
+          "day",
+          "priceDiv",
+          "priceEx",
+          "index",
+          "hoursTraded"
+        ],
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "priceDiv": {
+            "type": "number",
+            "format": "double"
+          },
+          "priceEx": {
+            "type": "number",
+            "format": "double"
+          },
+          "index": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "hoursTraded": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "DataHealthDto": {
+        "required": [
+          "now",
+          "allOk",
+          "sources"
+        ],
+        "type": "object",
+        "properties": {
+          "now": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "allOk": {
+            "type": "boolean"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DataSourceDto"
+            }
+          }
+        }
+      },
+      "DataSourceDto": {
+        "required": [
+          "key",
+          "label",
+          "state",
+          "newest",
+          "lastSuccess",
+          "lastErrorAt",
+          "lastError",
+          "every",
+          "detail",
+          "gaps"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "newest": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "lastSuccess": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "lastErrorAt": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "lastError": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "every": {
+            "type": "string"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "gaps": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "DecideCountDto": {
+        "required": [
+          "decision",
+          "label",
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "decision": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "DecideDto": {
+        "required": [
+          "context",
+          "from",
+          "to",
+          "horizon",
+          "divVsBasket",
+          "minSellDiv",
+          "exPerDiv",
+          "priceLeague",
+          "priceBasis",
+          "summary",
+          "counts",
+          "rows",
+          "rules",
+          "thresholds",
+          "defaults"
+        ],
+        "type": "object",
+        "properties": {
+          "context": {
+            "$ref": "#/components/schemas/ContextDto"
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "horizon": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "divVsBasket": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "minSellDiv": {
+            "type": "number",
+            "format": "double"
+          },
+          "exPerDiv": {
+            "type": "number",
+            "format": "double"
+          },
+          "priceLeague": {
+            "type": "string"
+          },
+          "priceBasis": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "counts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DecideCountDto"
+            }
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DecideRowDto"
+            }
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LootRuleDto"
+            }
+          },
+          "thresholds": {
+            "$ref": "#/components/schemas/DecideThresholdsDto"
+          },
+          "defaults": {
+            "$ref": "#/components/schemas/DecideThresholdsDto"
+          }
+        }
+      },
+      "DecideRowDto": {
+        "required": [
+          "key",
+          "kind",
+          "itemId",
+          "name",
+          "baseType",
+          "group",
+          "priceDiv",
+          "priceEx",
+          "decision",
+          "label",
+          "reason",
+          "moveDiv",
+          "loDiv",
+          "hiDiv",
+          "n",
+          "agree",
+          "vsBasket",
+          "sellAt",
+          "liquid",
+          "liquidity",
+          "held",
+          "heldValueDiv",
+          "suspect",
+          "icon",
+          "uniqueKey",
+          "expected",
+          "net",
+          "worstNet",
+          "confidence",
+          "vol24hDiv"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "itemId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "baseType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "group": {
+            "type": "string"
+          },
+          "priceDiv": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "priceEx": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "decision": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "moveDiv": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "loDiv": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "hiDiv": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "n": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "agree": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "vsBasket": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "sellAt": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "liquid": {
+            "type": "boolean"
+          },
+          "liquidity": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "held": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "heldValueDiv": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "suspect": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "icon": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "uniqueKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "expected": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "net": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "worstNet": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "confidence": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "vol24hDiv": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "DecideThresholdsDto": {
+        "required": [
+          "minSellEx",
+          "minLeagues",
+          "minAgree",
+          "holdMove",
+          "fallMove",
+          "minVolDiv"
+        ],
+        "type": "object",
+        "properties": {
+          "minSellEx": {
+            "type": "number",
+            "format": "double"
+          },
+          "minLeagues": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "minAgree": {
+            "type": "number",
+            "format": "double"
+          },
+          "holdMove": {
+            "type": "number",
+            "format": "double"
+          },
+          "fallMove": {
+            "type": "number",
+            "format": "double"
+          },
+          "minVolDiv": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "EnvelopePointDto": {
+        "required": [
+          "ageH",
+          "median",
+          "lo",
+          "hi",
+          "n"
+        ],
+        "type": "object",
+        "properties": {
+          "ageH": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "median": {
+            "type": "number",
+            "format": "double"
+          },
+          "lo": {
+            "type": "number",
+            "format": "double"
+          },
+          "hi": {
+            "type": "number",
+            "format": "double"
+          },
+          "n": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "EventEffectDto": {
+        "required": [
+          "kind",
+          "events",
+          "medDiv",
+          "loDiv",
+          "hiDiv",
+          "agree"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "events": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "medDiv": {
+            "type": "number",
+            "format": "double"
+          },
+          "loDiv": {
+            "type": "number",
+            "format": "double"
+          },
+          "hiDiv": {
+            "type": "number",
+            "format": "double"
+          },
+          "agree": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "FilterLevelDto": {
+        "required": [
+          "level",
+          "name",
+          "available"
+        ],
+        "type": "object",
+        "properties": {
+          "level": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "available": {
+            "type": "boolean"
+          }
+        }
+      },
+      "GoogleSignInDto": {
+        "required": [
+          "credential",
+          "label"
+        ],
+        "type": "object",
+        "properties": {
+          "credential": {
+            "type": "string"
+          },
+          "label": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "HoldDto": {
+        "required": [
+          "horizonD",
+          "windows",
+          "nEff",
+          "medDiv",
+          "p10Div",
+          "p90Div",
+          "hitDiv",
+          "medEx",
+          "hitEx",
+          "medChaos"
+        ],
+        "type": "object",
+        "properties": {
+          "horizonD": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "windows": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "nEff": {
+            "type": "number",
+            "format": "double"
+          },
+          "medDiv": {
+            "type": "number",
+            "format": "double"
+          },
+          "p10Div": {
+            "type": "number",
+            "format": "double"
+          },
+          "p90Div": {
+            "type": "number",
+            "format": "double"
+          },
+          "hitDiv": {
+            "type": "number",
+            "format": "double"
+          },
+          "medEx": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "hitEx": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "medChaos": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "HoldingDto": {
+        "required": [
+          "itemId",
+          "name",
+          "category",
+          "qty",
+          "priceDiv",
+          "valueDiv",
+          "updatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "qty": {
+            "type": "number",
+            "format": "double"
+          },
+          "priceDiv": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "valueDiv": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "updatedAt": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "HoldingInputDto": {
+        "required": [
+          "itemId",
+          "qty"
+        ],
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "qty": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "HoldingsDto": {
+        "required": [
+          "items",
+          "wealthDiv",
+          "wealthEx",
+          "oldestUpdate"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HoldingDto"
+            }
+          },
+          "wealthDiv": {
+            "type": "number",
+            "format": "double"
+          },
+          "wealthEx": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "oldestUpdate": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "ItemDetailDto": {
+        "required": [
+          "row",
+          "imageUrl",
+          "firstSeen",
+          "pricedIn",
+          "quotes"
+        ],
+        "type": "object",
+        "properties": {
+          "row": {
+            "$ref": "#/components/schemas/ItemRowDto"
+          },
+          "imageUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "firstSeen": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pricedIn": {
+            "type": "string"
+          },
+          "quotes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuoteDto"
+            }
+          }
+        }
+      },
+      "ItemNameDto": {
+        "required": [
+          "itemId",
+          "name",
+          "category"
+        ],
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          }
+        }
+      },
+      "ItemRowDto": {
+        "required": [
+          "itemId",
+          "name",
+          "path",
+          "category",
+          "mapped",
+          "hour",
+          "priceDiv",
+          "priceEx",
+          "chg1h",
+          "chg24h",
+          "chg7d",
+          "vol24hDiv",
+          "vol24hEx",
+          "vol24hItem",
+          "hoursTraded24h",
+          "stock",
+          "stockChg24h",
+          "zValue",
+          "rsi14",
+          "confidence",
+          "pricedInEx",
+          "spark"
+        ],
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "mapped": {
+            "type": "boolean"
+          },
+          "hour": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "priceDiv": {
+            "type": "number",
+            "format": "double"
+          },
+          "priceEx": {
+            "type": "number",
+            "format": "double"
+          },
+          "chg1h": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "chg24h": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "chg7d": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "vol24hDiv": {
+            "type": "number",
+            "format": "double"
+          },
+          "vol24hEx": {
+            "type": "number",
+            "format": "double"
+          },
+          "vol24hItem": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "hoursTraded24h": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "stock": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "stockChg24h": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "zValue": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "rsi14": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "confidence": {
+            "type": "number",
+            "format": "double"
+          },
+          "pricedInEx": {
+            "type": "boolean"
+          },
+          "spark": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          }
+        }
+      },
+      "ItemTrackDto": {
+        "required": [
+          "kind",
+          "name",
+          "points",
+          "bySpan",
+          "picks"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrackPointDto"
+            }
+          },
+          "bySpan": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccuracyDto"
+            }
+          },
+          "picks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrackPickDto"
+            }
+          }
+        }
+      },
+      "LangDto": {
+        "required": [
+          "lang"
+        ],
+        "type": "object",
+        "properties": {
+          "lang": {
+            "type": "string"
+          }
+        }
+      },
+      "LeagueCurveDto": {
+        "required": [
+          "leagueId",
+          "league",
+          "current",
+          "start",
+          "startLevelDiv",
+          "points"
+        ],
+        "type": "object",
+        "properties": {
+          "leagueId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "league": {
+            "type": "string"
+          },
+          "current": {
+            "type": "boolean"
+          },
+          "start": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "startLevelDiv": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CurvePointDto"
+            }
+          }
+        }
+      },
+      "LeagueCurvesDto": {
+        "required": [
+          "itemId",
+          "name",
+          "today",
+          "leagues",
+          "band"
+        ],
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "today": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "leagues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeagueCurveDto"
+            }
+          },
+          "band": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BandPointDto"
+            }
+          }
+        }
+      },
+      "LeagueDto": {
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "hardcore",
+          "start",
+          "firstHour",
+          "lastHour",
+          "active",
+          "isDefault"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "hardcore": {
+            "type": "boolean"
+          },
+          "start": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "firstHour": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "lastHour": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "end": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "LeagueLifecycleDto": {
+        "required": [
+          "leagueId",
+          "league",
+          "start",
+          "values"
+        ],
+        "type": "object",
+        "properties": {
+          "leagueId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "league": {
+            "type": "string"
+          },
+          "start": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaguePhaseValueDto"
+            }
+          }
+        }
+      },
+      "LeagueMarkerDto": {
+        "required": [
+          "league",
+          "t"
+        ],
+        "type": "object",
+        "properties": {
+          "league": {
+            "type": "string"
+          },
+          "t": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "LeaguePhaseValueDto": {
+        "required": [
+          "phase",
+          "priceDiv",
+          "priceEx",
+          "volDiv",
+          "hoursTraded"
+        ],
+        "type": "object",
+        "properties": {
+          "phase": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "priceDiv": {
+            "type": "number",
+            "format": "double"
+          },
+          "priceEx": {
+            "type": "number",
+            "format": "double"
+          },
+          "volDiv": {
+            "type": "number",
+            "format": "double"
+          },
+          "hoursTraded": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "suspect": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "LeagueSeriesDto": {
+        "required": [
+          "leagueId",
+          "league",
+          "points"
+        ],
+        "type": "object",
+        "properties": {
+          "leagueId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "league": {
+            "type": "string"
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PointDto"
+            }
+          }
+        }
+      },
+      "LifecycleDto": {
+        "required": [
+          "hardcore",
+          "phases",
+          "leagues",
+          "currentLeague",
+          "currentAgeDays",
+          "currentPhase",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "hardcore": {
+            "type": "boolean"
+          },
+          "phases": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PhaseDto"
+            }
+          },
+          "leagues": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "currentLeague": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "currentAgeDays": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "currentPhase": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LifecycleRowDto"
+            }
+          }
+        }
+      },
+      "LifecycleItemDto": {
+        "required": [
+          "row",
+          "phases",
+          "perLeague"
+        ],
+        "type": "object",
+        "properties": {
+          "row": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LifecycleRowDto"
+              }
+            ]
+          },
+          "phases": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PhaseDto"
+            }
+          },
+          "perLeague": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeagueLifecycleDto"
+            }
+          }
+        }
+      },
+      "LifecycleRowDto": {
+        "required": [
+          "itemId",
+          "name",
+          "category",
+          "nLeagues",
+          "typicalVolDivPerDay",
+          "pricedInEx",
+          "peakPhase",
+          "troughPhase",
+          "levels",
+          "moves"
+        ],
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "nLeagues": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "typicalVolDivPerDay": {
+            "type": "number",
+            "format": "double"
+          },
+          "pricedInEx": {
+            "type": "boolean"
+          },
+          "peakPhase": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "troughPhase": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "levels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PhaseLevelDto"
+            }
+          },
+          "moves": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PhaseMoveDto"
+            }
+          }
+        }
+      },
+      "LongTermDto": {
+        "required": [
+          "league",
+          "segment",
+          "segments",
+          "horizons",
+          "leagueStarts",
+          "leagueEnds",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "league": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LeagueDto"
+              }
+            ]
+          },
+          "segment": {
+            "type": "string"
+          },
+          "segments": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "horizons": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "leagueStarts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeagueMarkerDto"
+            }
+          },
+          "leagueEnds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeagueMarkerDto"
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LongTermRowDto"
+            }
+          }
+        }
+      },
+      "LongTermRowDto": {
+        "required": [
+          "itemId",
+          "name",
+          "category",
+          "pricedInEx",
+          "firstDay",
+          "lastDay",
+          "daysTraded",
+          "cagrDiv",
+          "cagrEx",
+          "annVol",
+          "maxDrawdown",
+          "medVolDivPerDay",
+          "lastDiv",
+          "lastEx",
+          "holds",
+          "events"
+        ],
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "pricedInEx": {
+            "type": "boolean"
+          },
+          "firstDay": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lastDay": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "daysTraded": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "cagrDiv": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "cagrEx": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "annVol": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "maxDrawdown": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "medVolDivPerDay": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "lastDiv": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "lastEx": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "holds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HoldDto"
+            }
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EventEffectDto"
+            }
+          }
+        }
+      },
+      "LookupAnswerDto": {
+        "required": [
+          "action",
+          "headline",
+          "why",
+          "where",
+          "whereText",
+          "sellPhase",
+          "timeline",
+          "timelineNote",
+          "convert",
+          "convertNote"
+        ],
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "headline": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          },
+          "where": {
+            "type": "string"
+          },
+          "whereText": {
+            "type": "string"
+          },
+          "sellPhase": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "timeline": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LookupStepDto"
+            }
+          },
+          "timelineNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "convert": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LookupConvertDto"
+            }
+          },
+          "convertNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "LookupConvertDto": {
+        "required": [
+          "key",
+          "itemId",
+          "name",
+          "icon",
+          "priceDiv",
+          "expected",
+          "worstNet",
+          "n",
+          "confidence",
+          "anchor",
+          "better",
+          "best",
+          "units"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "itemId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "icon": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "priceDiv": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "expected": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "worstNet": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "n": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "confidence": {
+            "type": "string"
+          },
+          "anchor": {
+            "type": "boolean"
+          },
+          "better": {
+            "type": "boolean"
+          },
+          "best": {
+            "type": "boolean"
+          },
+          "units": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "LookupDossierDto": {
+        "required": [
+          "row",
+          "span",
+          "horizon",
+          "priceBasis",
+          "exPerDiv",
+          "minSellDiv",
+          "divVsBasket",
+          "pending",
+          "points",
+          "loot",
+          "market",
+          "marketLeague",
+          "unique",
+          "uniqueLeague",
+          "uniqueVariants",
+          "variants",
+          "moves",
+          "movesSource",
+          "compare",
+          "store",
+          "caveats",
+          "rules",
+          "stackSize",
+          "stackValueDiv",
+          "divineKey",
+          "answer"
+        ],
+        "type": "object",
+        "properties": {
+          "row": {
+            "$ref": "#/components/schemas/DecideRowDto"
+          },
+          "span": {
+            "type": "string"
+          },
+          "horizon": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "priceBasis": {
+            "type": "string"
+          },
+          "exPerDiv": {
+            "type": "number",
+            "format": "double"
+          },
+          "minSellDiv": {
+            "type": "number",
+            "format": "double"
+          },
+          "divVsBasket": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "pending": {
+            "type": "boolean"
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LookupPointDto"
+            }
+          },
+          "loot": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LootEntryDto"
+              }
+            ]
+          },
+          "market": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ItemDetailDto"
+              }
+            ]
+          },
+          "marketLeague": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unique": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/UniqueRowDto"
+              }
+            ]
+          },
+          "uniqueLeague": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "uniqueVariants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UniqueRowDto"
+            }
+          },
+          "variants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DecideRowDto"
+            }
+          },
+          "moves": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LookupMoveDto"
+            }
+          },
+          "movesSource": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "compare": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CompareDto"
+              }
+            ]
+          },
+          "store": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StoreRowDto"
+              }
+            ]
+          },
+          "caveats": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CaveatDto"
+            }
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LootRuleDto"
+            }
+          },
+          "stackSize": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "stackValueDiv": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "divineKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "answer": {
+            "$ref": "#/components/schemas/LookupAnswerDto"
+          }
+        }
+      },
+      "LookupDto": {
+        "required": [
+          "query",
+          "parsed",
+          "matches",
+          "dossier",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string"
+          },
+          "parsed": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LookupParsedDto"
+              }
+            ]
+          },
+          "matches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LookupHitDto"
+            }
+          },
+          "dossier": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LookupDossierDto"
+              }
+            ]
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "LookupHitDto": {
+        "required": [
+          "key",
+          "kind",
+          "name",
+          "baseType",
+          "group",
+          "priceDiv",
+          "decision",
+          "label",
+          "icon",
+          "itemLevel"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "baseType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "group": {
+            "type": "string"
+          },
+          "priceDiv": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "decision": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "icon": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "itemLevel": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "LookupMoveDto": {
+        "required": [
+          "phase",
+          "label",
+          "median",
+          "lo",
+          "hi",
+          "n",
+          "agree",
+          "expected",
+          "worstNet",
+          "confidence",
+          "target",
+          "usable"
+        ],
+        "type": "object",
+        "properties": {
+          "phase": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "label": {
+            "type": "string"
+          },
+          "median": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "lo": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "hi": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "n": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "agree": {
+            "type": "number",
+            "format": "double"
+          },
+          "expected": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "worstNet": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "confidence": {
+            "type": "string"
+          },
+          "target": {
+            "type": "boolean"
+          },
+          "usable": {
+            "type": "boolean"
+          }
+        }
+      },
+      "LookupParsedDto": {
+        "required": [
+          "itemClass",
+          "rarity",
+          "name",
+          "baseType",
+          "stackSize",
+          "itemLevel",
+          "corrupted"
+        ],
+        "type": "object",
+        "properties": {
+          "itemClass": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rarity": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "baseType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "stackSize": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "itemLevel": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "corrupted": {
+            "type": "boolean"
+          }
+        }
+      },
+      "LookupPointDto": {
+        "required": [
+          "topic",
+          "text",
+          "tone"
+        ],
+        "type": "object",
+        "properties": {
+          "topic": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "tone": {
+            "type": "string"
+          }
+        }
+      },
+      "LookupStepDto": {
+        "required": [
+          "phase",
+          "label",
+          "now",
+          "priceDiv",
+          "loDiv",
+          "hiDiv",
+          "move",
+          "n",
+          "sell",
+          "target",
+          "usable"
+        ],
+        "type": "object",
+        "properties": {
+          "phase": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "label": {
+            "type": "string"
+          },
+          "now": {
+            "type": "boolean"
+          },
+          "priceDiv": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "loDiv": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "hiDiv": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "move": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "n": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sell": {
+            "type": "boolean"
+          },
+          "target": {
+            "type": "boolean"
+          },
+          "usable": {
+            "type": "boolean"
+          }
+        }
+      },
+      "LootDto": {
+        "required": [
+          "context",
+          "priceLeague",
+          "uniquesAsOf",
+          "exPerDiv",
+          "characterLevel",
+          "lootMinEx",
+          "uniques",
+          "currency"
+        ],
+        "type": "object",
+        "properties": {
+          "context": {
+            "$ref": "#/components/schemas/ContextDto"
+          },
+          "priceLeague": {
+            "type": "string"
+          },
+          "uniquesAsOf": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "exPerDiv": {
+            "type": "number",
+            "format": "double"
+          },
+          "characterLevel": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "lootMinEx": {
+            "type": "number",
+            "format": "double"
+          },
+          "uniques": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LootEntryDto"
+            }
+          },
+          "currency": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LootEntryDto"
+            }
+          },
+          "accuracy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AccuracyDto"
+              }
+            ]
+          },
+          "priceBasis": {
+            "type": "string",
+            "default": ""
+          },
+          "currencyHidden": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
+          }
+        }
+      },
+      "LootEntryDto": {
+        "required": [
+          "kind",
+          "itemId",
+          "name",
+          "baseType",
+          "group",
+          "valueDiv",
+          "valueEx",
+          "listings",
+          "dropLevel",
+          "levelRequired",
+          "change7d",
+          "verdict",
+          "suspect",
+          "note",
+          "icon",
+          "key"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "itemId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "baseType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "group": {
+            "type": "string"
+          },
+          "valueDiv": {
+            "type": "number",
+            "format": "double"
+          },
+          "valueEx": {
+            "type": "number",
+            "format": "double"
+          },
+          "listings": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "dropLevel": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "levelRequired": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "change7d": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "verdict": {
+            "type": "string"
+          },
+          "suspect": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "note": {
+            "type": "string"
+          },
+          "icon": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "key": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "past": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PriorDto"
+              }
+            ]
+          },
+          "source": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "LootFilterInfoDto": {
+        "required": [
+          "custom",
+          "customName",
+          "version",
+          "autoStrictness",
+          "characterLevel",
+          "levels"
+        ],
+        "type": "object",
+        "properties": {
+          "custom": {
+            "type": "boolean"
+          },
+          "customName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "version": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "autoStrictness": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "characterLevel": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "levels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FilterLevelDto"
+            }
+          }
+        }
+      },
+      "LootRuleDto": {
+        "required": [
+          "appliesTo",
+          "rule",
+          "verdict",
+          "confidence",
+          "source"
+        ],
+        "type": "object",
+        "properties": {
+          "appliesTo": {
+            "type": "string"
+          },
+          "rule": {
+            "type": "string"
+          },
+          "verdict": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          }
+        }
+      },
+      "MeDto": {
+        "required": [
+          "signedIn",
+          "name",
+          "authDisabled",
+          "lang"
+        ],
+        "type": "object",
+        "properties": {
+          "signedIn": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "authDisabled": {
+            "type": "boolean"
+          },
+          "lang": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "MilestoneDto": {
+        "required": [
+          "label",
+          "day"
+        ],
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "day": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "MoverRowDto": {
+        "required": [
+          "itemId",
+          "name",
+          "category",
+          "priceDiv",
+          "priceEx",
+          "change",
+          "volDiv",
+          "hoursTraded",
+          "pricedInEx",
+          "spark"
+        ],
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "priceDiv": {
+            "type": "number",
+            "format": "double"
+          },
+          "priceEx": {
+            "type": "number",
+            "format": "double"
+          },
+          "change": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "volDiv": {
+            "type": "number",
+            "format": "double"
+          },
+          "hoursTraded": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pricedInEx": {
+            "type": "boolean"
+          },
+          "spark": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          }
+        }
+      },
+      "OverviewDto": {
+        "required": [
+          "league",
+          "asOf",
+          "ageHours",
+          "anchors",
+          "window",
+          "windows",
+          "minVolDivPerDay",
+          "gainers",
+          "losers",
+          "volumeLeaders"
+        ],
+        "type": "object",
+        "properties": {
+          "league": {
+            "$ref": "#/components/schemas/LeagueDto"
+          },
+          "asOf": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "ageHours": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "anchors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnchorDto"
+            }
+          },
+          "window": {
+            "type": "string"
+          },
+          "windows": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "minVolDivPerDay": {
+            "type": "number",
+            "format": "double"
+          },
+          "gainers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MoverRowDto"
+            }
+          },
+          "losers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MoverRowDto"
+            }
+          },
+          "volumeLeaders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MoverRowDto"
+            }
+          }
+        }
+      },
+      "ParsedHoldingDto": {
+        "required": [
+          "itemId",
+          "name",
+          "qty",
+          "source"
+        ],
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "qty": {
+            "type": "number",
+            "format": "double"
+          },
+          "source": {
+            "type": "string"
+          }
+        }
+      },
+      "ParseResultDto": {
+        "required": [
+          "items",
+          "unknown"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ParsedHoldingDto"
+            }
+          },
+          "unknown": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ParseTextDto": {
+        "required": [
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "PastLeagueCurveDto": {
+        "required": [
+          "league",
+          "points"
+        ],
+        "type": "object",
+        "properties": {
+          "league": {
+            "type": "string"
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PastPointDto"
+            }
+          }
+        }
+      },
+      "PastPointDto": {
+        "required": [
+          "day",
+          "valueDiv",
+          "valueEx",
+          "listings"
+        ],
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "number",
+            "format": "double"
+          },
+          "valueDiv": {
+            "type": "number",
+            "format": "double"
+          },
+          "valueEx": {
+            "type": "number",
+            "format": "double"
+          },
+          "listings": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "PhaseDto": {
+        "required": [
+          "index",
+          "label",
+          "fromDay",
+          "toDay"
+        ],
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "label": {
+            "type": "string"
+          },
+          "fromDay": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "toDay": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "PhaseLevelDto": {
+        "required": [
+          "phase",
+          "medianIdx",
+          "loIdx",
+          "hiIdx",
+          "medianDiv",
+          "medianEx",
+          "n"
+        ],
+        "type": "object",
+        "properties": {
+          "phase": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "medianIdx": {
+            "type": "number",
+            "format": "double"
+          },
+          "loIdx": {
+            "type": "number",
+            "format": "double"
+          },
+          "hiIdx": {
+            "type": "number",
+            "format": "double"
+          },
+          "medianDiv": {
+            "type": "number",
+            "format": "double"
+          },
+          "medianEx": {
+            "type": "number",
+            "format": "double"
+          },
+          "n": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "PhaseMoveDto": {
+        "required": [
+          "from",
+          "to",
+          "medianDiv",
+          "loDiv",
+          "hiDiv",
+          "medianEx",
+          "loEx",
+          "hiEx",
+          "n",
+          "agree",
+          "excluded",
+          "expected",
+          "confidence"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "to": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "medianDiv": {
+            "type": "number",
+            "format": "double"
+          },
+          "loDiv": {
+            "type": "number",
+            "format": "double"
+          },
+          "hiDiv": {
+            "type": "number",
+            "format": "double"
+          },
+          "medianEx": {
+            "type": "number",
+            "format": "double"
+          },
+          "loEx": {
+            "type": "number",
+            "format": "double"
+          },
+          "hiEx": {
+            "type": "number",
+            "format": "double"
+          },
+          "n": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "agree": {
+            "type": "number",
+            "format": "double"
+          },
+          "excluded": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "expected": {
+            "type": "number",
+            "format": "double"
+          },
+          "confidence": {
+            "type": "string"
+          }
+        }
+      },
+      "PointDto": {
+        "required": [
+          "t",
+          "v"
+        ],
+        "type": "object",
+        "properties": {
+          "t": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "v": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "PriceCheckDto": {
+        "required": [
+          "parsed",
+          "itemClass",
+          "rarity",
+          "name",
+          "baseType",
+          "stackSize",
+          "found",
+          "entry",
+          "alternatives",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "parsed": {
+            "type": "boolean"
+          },
+          "itemClass": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rarity": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "baseType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "stackSize": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "found": {
+            "type": "boolean"
+          },
+          "entry": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LootEntryDto"
+              }
+            ]
+          },
+          "alternatives": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LootEntryDto"
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "PriorDto": {
+        "required": [
+          "median",
+          "lo",
+          "hi",
+          "n",
+          "agree",
+          "excluded",
+          "from",
+          "to",
+          "expected",
+          "net",
+          "worstNet",
+          "confidence"
+        ],
+        "type": "object",
+        "properties": {
+          "median": {
+            "type": "number",
+            "format": "double"
+          },
+          "lo": {
+            "type": "number",
+            "format": "double"
+          },
+          "hi": {
+            "type": "number",
+            "format": "double"
+          },
+          "n": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "agree": {
+            "type": "number",
+            "format": "double"
+          },
+          "excluded": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "expected": {
+            "type": "number",
+            "format": "double"
+          },
+          "net": {
+            "type": "number",
+            "format": "double"
+          },
+          "worstNet": {
+            "type": "number",
+            "format": "double"
+          },
+          "confidence": {
+            "type": "string"
+          }
+        }
+      },
+      "ProfileDto": {
+        "required": [
+          "league",
+          "plannedLeagueName",
+          "plannedStart",
+          "milestones",
+          "stopDay",
+          "objective",
+          "characterLevel",
+          "actionsPerSession",
+          "exReserve",
+          "lootMinEx",
+          "updatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "league": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "plannedLeagueName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "plannedStart": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "milestones": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MilestoneDto"
+            }
+          },
+          "stopDay": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "objective": {
+            "type": "string"
+          },
+          "characterLevel": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "actionsPerSession": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "exReserve": {
+            "type": "number",
+            "format": "double"
+          },
+          "lootMinEx": {
+            "type": "number",
+            "format": "double"
+          },
+          "updatedAt": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "rules": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RulesDto"
+              }
+            ]
+          }
+        }
+      },
+      "PushKeyDto": {
+        "required": [
+          "publicKey"
+        ],
+        "type": "object",
+        "properties": {
+          "publicKey": {
+            "type": "string"
+          }
+        }
+      },
+      "PushSubscriptionDto": {
+        "required": [
+          "endpoint",
+          "p256dh",
+          "auth"
+        ],
+        "type": "object",
+        "properties": {
+          "endpoint": {
+            "type": "string"
+          },
+          "p256dh": {
+            "type": "string"
+          },
+          "auth": {
+            "type": "string"
+          }
+        }
+      },
+      "PushTestDto": {
+        "required": [
+          "delivered"
+        ],
+        "type": "object",
+        "properties": {
+          "delivered": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "QuoteDto": {
+        "required": [
+          "quoteId",
+          "quote",
+          "hour",
+          "vwap",
+          "bandLo",
+          "bandHi",
+          "volItem24h",
+          "stock"
+        ],
+        "type": "object",
+        "properties": {
+          "quoteId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "quote": {
+            "type": "string"
+          },
+          "hour": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "vwap": {
+            "type": "number",
+            "format": "double"
+          },
+          "bandLo": {
+            "type": "number",
+            "format": "double"
+          },
+          "bandHi": {
+            "type": "number",
+            "format": "double"
+          },
+          "volItem24h": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "stock": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "RulesDto": {
+        "required": [
+          "minLeagues",
+          "minAgree",
+          "holdMove",
+          "fallMove",
+          "minVolDiv"
+        ],
+        "type": "object",
+        "properties": {
+          "minLeagues": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "minAgree": {
+            "type": "number",
+            "format": "double"
+          },
+          "holdMove": {
+            "type": "number",
+            "format": "double"
+          },
+          "fallMove": {
+            "type": "number",
+            "format": "double"
+          },
+          "minVolDiv": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "SaveHoldingsDto": {
+        "required": [
+          "items",
+          "replace"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HoldingInputDto"
+            }
+          },
+          "replace": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ScreenerDto": {
+        "required": [
+          "horizon",
+          "basis",
+          "rows"
+        ],
+        "type": "object",
+        "properties": {
+          "horizon": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "basis": {
+            "type": "string"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScreenerRowDto"
+            }
+          }
+        }
+      },
+      "ScreenerRowDto": {
+        "required": [
+          "row",
+          "dropLevel",
+          "prior"
+        ],
+        "type": "object",
+        "properties": {
+          "row": {
+            "$ref": "#/components/schemas/ItemRowDto"
+          },
+          "dropLevel": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "prior": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PriorDto"
+              }
+            ]
+          }
+        }
+      },
+      "SessionDto": {
+        "required": [
+          "id",
+          "label",
+          "createdAt",
+          "lastSeenAt",
+          "current"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "label": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lastSeenAt": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "current": {
+            "type": "boolean"
+          }
+        }
+      },
+      "StatPointDto": {
+        "required": [
+          "t",
+          "price",
+          "ma24h",
+          "ma7d",
+          "rsi14",
+          "zValue"
+        ],
+        "type": "object",
+        "properties": {
+          "t": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "price": {
+            "type": "number",
+            "format": "double"
+          },
+          "ma24h": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "ma7d": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "rsi14": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "zValue": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "StatusDto": {
+        "required": [
+          "realm",
+          "newestHour",
+          "rawOk",
+          "rawMissing",
+          "rawError",
+          "expectedHours",
+          "backfillPercent",
+          "serverTime"
+        ],
+        "type": "object",
+        "properties": {
+          "realm": {
+            "type": "string"
+          },
+          "newestHour": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "rawOk": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "rawMissing": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "rawError": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "expectedHours": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "backfillPercent": {
+            "type": "number",
+            "format": "double"
+          },
+          "serverTime": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "StoreDto": {
+        "required": [
+          "context",
+          "from",
+          "to",
+          "switchCost",
+          "basketLeagues",
+          "basketItems",
+          "best",
+          "verdict",
+          "rows"
+        ],
+        "type": "object",
+        "properties": {
+          "context": {
+            "$ref": "#/components/schemas/ContextDto"
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "switchCost": {
+            "type": "number",
+            "format": "double"
+          },
+          "basketLeagues": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "basketItems": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "best": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StoreRowDto"
+              }
+            ]
+          },
+          "verdict": {
+            "type": "string"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StoreRowDto"
+            }
+          },
+          "accuracy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AccuracyDto"
+              }
+            ]
+          }
+        }
+      },
+      "StoreRowDto": {
+        "required": [
+          "itemId",
+          "name",
+          "category",
+          "anchor",
+          "vsDiv",
+          "vsEx",
+          "vsChaos",
+          "vsBasket",
+          "loVsDiv",
+          "hiVsDiv",
+          "netVsDiv",
+          "n",
+          "agree",
+          "vol24hDiv",
+          "liquid",
+          "best",
+          "caveat",
+          "movedSoFar",
+          "expected",
+          "worstNet",
+          "confidence"
+        ],
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "anchor": {
+            "type": "boolean"
+          },
+          "vsDiv": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "vsEx": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "vsChaos": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "vsBasket": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "loVsDiv": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "hiVsDiv": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "netVsDiv": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "n": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "agree": {
+            "type": "number",
+            "format": "double"
+          },
+          "vol24hDiv": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "liquid": {
+            "type": "boolean"
+          },
+          "best": {
+            "type": "boolean"
+          },
+          "caveat": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "movedSoFar": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "expected": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "worstNet": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "confidence": {
+            "type": "string"
+          }
+        }
+      },
+      "TelegramLinkDto": {
+        "required": [
+          "code",
+          "botUsername",
+          "expiresInSeconds"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "botUsername": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "expiresInSeconds": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "TelegramStatusDto": {
+        "required": [
+          "available",
+          "botUsername",
+          "linked"
+        ],
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "botUsername": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "linked": {
+            "type": "boolean"
+          }
+        }
+      },
+      "TodayActionDto": {
+        "required": [
+          "kind",
+          "itemId",
+          "name",
+          "category",
+          "qty",
+          "priceDiv",
+          "valueDiv",
+          "expectedGainDiv",
+          "expectedMove",
+          "horizon",
+          "instruction",
+          "skipIf",
+          "why",
+          "factors"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "itemId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "qty": {
+            "type": "number",
+            "format": "double"
+          },
+          "priceDiv": {
+            "type": "number",
+            "format": "double"
+          },
+          "valueDiv": {
+            "type": "number",
+            "format": "double"
+          },
+          "expectedGainDiv": {
+            "type": "number",
+            "format": "double"
+          },
+          "expectedMove": {
+            "type": "number",
+            "format": "double"
+          },
+          "horizon": {
+            "type": "string"
+          },
+          "instruction": {
+            "type": "string"
+          },
+          "skipIf": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          },
+          "factors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdviceFactorDto"
+            }
+          }
+        }
+      },
+      "TodayDto": {
+        "required": [
+          "context",
+          "basis",
+          "basisLeagues",
+          "wealthDiv",
+          "wealthEx",
+          "holdingsCount",
+          "holdingsUpdated",
+          "currency",
+          "actions",
+          "watch",
+          "notes"
+        ],
+        "type": "object",
+        "properties": {
+          "context": {
+            "$ref": "#/components/schemas/ContextDto"
+          },
+          "basis": {
+            "type": "string"
+          },
+          "basisLeagues": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "wealthDiv": {
+            "type": "number",
+            "format": "double"
+          },
+          "wealthEx": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "holdingsCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "holdingsUpdated": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "currency": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdvicePickDto"
+            }
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TodayActionDto"
+            }
+          },
+          "watch": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WatchDto"
+            }
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "accuracy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AccuracyDto"
+              }
+            ]
+          },
+          "holdVerdict": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "TrackPickDto": {
+        "required": [
+          "league",
+          "from",
+          "to",
+          "list",
+          "side",
+          "expected",
+          "actual",
+          "gain",
+          "hit"
+        ],
+        "type": "object",
+        "properties": {
+          "league": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "list": {
+            "type": "string"
+          },
+          "side": {
+            "type": "string"
+          },
+          "expected": {
+            "type": "number",
+            "format": "double"
+          },
+          "actual": {
+            "type": "number",
+            "format": "double"
+          },
+          "gain": {
+            "type": "number",
+            "format": "double"
+          },
+          "hit": {
+            "type": "boolean"
+          }
+        }
+      },
+      "TrackPointDto": {
+        "required": [
+          "league",
+          "from",
+          "to",
+          "predicted",
+          "lo",
+          "hi",
+          "n",
+          "agree",
+          "actual",
+          "confident",
+          "directionRight",
+          "inRange",
+          "error"
+        ],
+        "type": "object",
+        "properties": {
+          "league": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "predicted": {
+            "type": "number",
+            "format": "double"
+          },
+          "lo": {
+            "type": "number",
+            "format": "double"
+          },
+          "hi": {
+            "type": "number",
+            "format": "double"
+          },
+          "n": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "agree": {
+            "type": "number",
+            "format": "double"
+          },
+          "actual": {
+            "type": "number",
+            "format": "double"
+          },
+          "confident": {
+            "type": "boolean"
+          },
+          "directionRight": {
+            "type": "boolean"
+          },
+          "inRange": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "UniqueHistoryDto": {
+        "required": [
+          "key",
+          "name",
+          "baseType",
+          "priceLeague",
+          "points"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "baseType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "priceLeague": {
+            "type": "string"
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UniquePointDto"
+            }
+          },
+          "past": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PastLeagueCurveDto"
+            }
+          },
+          "current": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PastLeagueCurveDto"
+              }
+            ]
+          }
+        }
+      },
+      "UniquePointDto": {
+        "required": [
+          "t",
+          "valueDiv",
+          "listings"
+        ],
+        "type": "object",
+        "properties": {
+          "t": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "valueDiv": {
+            "type": "number",
+            "format": "double"
+          },
+          "listings": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "UniqueRowDto": {
+        "required": [
+          "key",
+          "name",
+          "baseType",
+          "category",
+          "type",
+          "valueDiv",
+          "valueEx",
+          "listings",
+          "levelRequired",
+          "dropLevel",
+          "change24h",
+          "change7d",
+          "suspect",
+          "icon",
+          "spark"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "baseType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "category": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "type": {
+            "type": "string"
+          },
+          "valueDiv": {
+            "type": "number",
+            "format": "double"
+          },
+          "valueEx": {
+            "type": "number",
+            "format": "double"
+          },
+          "listings": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "levelRequired": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "dropLevel": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "change24h": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "change7d": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "suspect": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "icon": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "spark": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "past": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PriorDto"
+              }
+            ]
+          }
+        }
+      },
+      "UniquesDto": {
+        "required": [
+          "priceLeague",
+          "asOf",
+          "exPerDiv",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "priceLeague": {
+            "type": "string"
+          },
+          "asOf": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "exPerDiv": {
+            "type": "number",
+            "format": "double"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UniqueRowDto"
+            }
+          },
+          "accuracy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AccuracyDto"
+              }
+            ]
+          }
+        }
+      },
+      "WatchDto": {
+        "required": [
+          "itemId",
+          "name",
+          "category",
+          "side",
+          "expectedMove",
+          "horizon",
+          "why"
+        ],
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "side": {
+            "type": "string"
+          },
+          "expectedMove": {
+            "type": "number",
+            "format": "double"
+          },
+          "horizon": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Ledger.App"
+    }
+  ]
+}

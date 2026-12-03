@@ -1,0 +1,67 @@
+# Production deployment on tyrmain (exile.typingrealm.org). Run by tyr-deploy.sh with TAG set to the image tag of
+# the deployed commit (sha-main-<commit>); .github/workflows/deploy.yml builds and pushes that image first.
+# Local development uses deploy/compose.yml instead.
+#
+# Server setup (once): see docs/deploy.md. Everything the app keeps is under /data/tyr/prod/exile-ledger/ (postgres/, raw/,
+# filters/, snapshots/), the same layout as data/ on the PC; deploy/copy-data-to-server.sh moves it across.
+
+networks:
+  # The reverse proxy's network: Caddy terminates HTTPS and reaches the app as http://exile-ledger:8080.
+  # Created and owned by tyr-infra; compose only joins it.
+  default:
+    name: typingrealm
+    external: true
+  # Private to this project: the app and its database.
+  internal:
+
+services:
+  exile-ledger:
+    image: ghcr.io/ewancoder-tyr/exile-ledger:${TAG:?}
+    container_name: exile-ledger
+    restart: unless-stopped
+    # The image's non-root user. The server remaps user ids, so on the host the data folders belong to 101654.
+    user: "1654:1654"
+    depends_on:
+      exile-ledger-db:
+        condition: service_healthy
+    # LEDGER_CONTACT_EMAIL, LEDGER_TELEGRAM_TOKEN, POSTGRES_PASSWORD and ConnectionStrings__Ledger (see docs/deploy.md).
+    env_file:
+      - /data/tyr/prod/exile-ledger/secrets.env
+    environment:
+      Ledger__DataDir: /data/raw
+      Ledger__RunWorkers: "true"
+      Ledger__PublicUrl: https://exile.typingrealm.org
+      # Google OAuth client id (public), shared with OverLab: one Google account is one person in both.
+      # https://exile.typingrealm.org must be an authorised JavaScript origin of this client.
+      Ledger__GoogleClientId: 400839590162-24pngke3ov8rbi2f3forabpaufaosldg.apps.googleusercontent.com
+      ASPNETCORE_URLS: http://+:8080
+    volumes:
+      # Raw CX responses, kept forever: the only copy that cannot be downloaded again. Back it up.
+      - /data/tyr/prod/exile-ledger/raw:/data/raw
+      # Loot filters (NeverSink's, downloaded daily).
+      - /data/tyr/prod/exile-ledger/filters:/data/filters
+      # Frozen copies taken with `ledger snapshot` (priors, poe.ninja history, advice log).
+      - /data/tyr/prod/exile-ledger/snapshots:/data/snapshots
+    networks:
+      - default
+      - internal
+
+  exile-ledger-db:
+    image: postgres:16
+    container_name: exile-ledger-db
+    restart: unless-stopped
+    env_file:
+      - /data/tyr/prod/exile-ledger/secrets.env
+    environment:
+      POSTGRES_DB: ledger
+      POSTGRES_USER: ledger
+    command: ["postgres", "-c", "shared_buffers=512MB", "-c", "max_wal_size=4GB", "-c", "work_mem=64MB"]
+    volumes:
+      # Owned by the image's postgres user, uid 999 (100999 on the host).
+      - /data/tyr/prod/exile-ledger/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ledger -d ledger"]
+      interval: 5s
+      retries: 20
+    networks:
+      - internal

@@ -88,7 +88,8 @@ export class ViewService {
   /** Signed out: rule overrides kept in this browser. Signed in, rules live in the profile. */
   private readonly localRules = signal<Partial<Rules> | null>(parse(this.read(KEY.rules)));
   readonly mode = signal<ViewMode>(this.read(KEY.mode) === 'focus' ? 'focus' : 'full');
-  readonly helpOn = signal(this.read(KEY.help) !== '0');
+  /** Page guides (the green help bars): off until the reader turns them on from the context bar or a page's "? Guide" pill. */
+  readonly helpOn = signal(this.read(KEY.help) === '1');
   /** Bumped when the profile's rules change, so everything reloads. */
   private readonly rev = signal(0);
 

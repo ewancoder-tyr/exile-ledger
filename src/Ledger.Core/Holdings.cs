@@ -125,7 +125,7 @@ public static partial class HoldingsParser
     {
         if (!text.Contains("Rarity:", StringComparison.Ordinal)) return null;
         var item = ItemText.Parse(text);
-        return item is null ? null : (item.Name, item.StackSize ?? 1);
+        return item is null ? null : (item.LookupName, item.StackSize ?? 1);
     }
 
     [GeneratedRegex(@"(?<=\d[kKmM]?)\s+(?=[A-Za-z""'])")]
@@ -138,9 +138,32 @@ public static partial class HoldingsParser
     private static partial Regex Spaces();
 }
 
-/// <summary>An item as the game copies it to the clipboard (Ctrl+C). Only the header fields are parsed.</summary>
-public sealed record ItemText(string? ItemClass, string Rarity, string Name, string? BaseType, double? StackSize, int? ItemLevel, bool Corrupted)
+/// <summary>An item as the game copies it to the clipboard (Ctrl+C, or Ctrl+Alt+C for the advanced text): the header
+/// fields, the properties that change what it is (gem level, waystone tier, quality, sockets) and its modifier lines.</summary>
+public sealed partial record ItemText(string? ItemClass, string Rarity, string Name, string? BaseType, double? StackSize, int? ItemLevel, bool Corrupted)
 {
+    /// <summary>An uncut gem's level ("Level: 19"); the exchange lists each level as its own item.</summary>
+    public int? GemLevel { get; init; }
+    /// <summary>A waystone's tier ("Waystone Tier: 15", or "(Tier 15)" in its name).</summary>
+    public int? WaystoneTier { get; init; }
+    public int? Quality { get; init; }
+    public int Sockets { get; init; }
+    public bool Unidentified { get; init; }
+    /// <summary>Modifier lines (implicit, explicit, rune, enchant), with the "(implicit)"-style tags and the advanced
+    /// text's roll ranges removed: "+78 to maximum Life".</summary>
+    public IReadOnlyList<string> Mods { get; init; } = [];
+    /// <summary>"Key: value" property lines below the name ("Item Quantity" → "+38%"), first occurrence wins.</summary>
+    public IReadOnlyDictionary<string, string> Properties { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>The first number in a property's value, or null.</summary>
+    public int? PropertyInt(string key) =>
+        Properties.TryGetValue(key, out var v) && FirstInt().Match(v) is { Success: true } m ? int.Parse(m.Value, CultureInfo.InvariantCulture) : null;
+
+    /// <summary>The exchange's name for it: "Uncut Skill Gem (Level 19)" for a pasted level-19 uncut gem, else the name.</summary>
+    public string LookupName =>
+        GemLevel is { } l && Name.StartsWith("Uncut ", StringComparison.OrdinalIgnoreCase) && !Name.Contains("(Level", StringComparison.OrdinalIgnoreCase)
+            ? $"{Name} (Level {l})" : Name;
+
     public static ItemText? Parse(string text)
     {
         var lines = text.Replace("\r", "").Split('\n').Select(l => l.Trim()).ToList();
@@ -154,16 +177,54 @@ public sealed record ItemText(string? ItemClass, string Rarity, string Name, str
         var stackLine = lines.FirstOrDefault(l => l.StartsWith("Stack Size:", StringComparison.Ordinal));
         if (stackLine is not null)
         {
-            var v = stackLine["Stack Size:".Length..].Split('/')[0].Trim().Replace(",", "").Replace(" ", "").Replace(" ", "");
+            var v = stackLine["Stack Size:".Length..].Split('/')[0].Trim().Replace(",", "").Replace(" ", "").Replace("\u00a0", "");
             if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out var s)) stack = s;
         }
-        int? ilvl = null;
-        var ilvlLine = lines.FirstOrDefault(l => l.StartsWith("Item Level:", StringComparison.Ordinal));
-        if (ilvlLine is not null && int.TryParse(ilvlLine["Item Level:".Length..].Trim(), out var il)) ilvl = il;
+        var ilvl = IntAfter(lines, "Item Level:");
         var corrupted = lines.Any(l => l == "Corrupted");
+        var body = lines.Skip(rarityAt + 1 + names.Count).ToList();
         // Uniques and rares have a name line and a base-type line; normal/magic/currency have one line.
-        return names.Count >= 2
+        var item = names.Count >= 2
             ? new ItemText(itemClass, rarity, names[0], names[1], stack, ilvl, corrupted)
             : new ItemText(itemClass, rarity, names[0], null, stack, ilvl, corrupted);
+        var isGem = itemClass?.Contains("Gem", StringComparison.OrdinalIgnoreCase) == true || names[0].StartsWith("Uncut ", StringComparison.OrdinalIgnoreCase);
+        var tier = IntAfter(lines, "Waystone Tier:") ?? (TierInName().Match(names[0]) is { Success: true } tm ? int.Parse(tm.Groups[1].Value, CultureInfo.InvariantCulture) : null);
+        var sockets = lines.FirstOrDefault(l => l.StartsWith("Sockets:", StringComparison.Ordinal)) is { } sl
+            ? sl["Sockets:".Length..].Split(' ', StringSplitOptions.RemoveEmptyEntries).Length : 0;
+        return item with
+        {
+            GemLevel = isGem ? IntAfter(body, "Level:") : null,
+            WaystoneTier = tier,
+            Quality = lines.FirstOrDefault(l => l.StartsWith("Quality:", StringComparison.Ordinal)) is { } q && FirstInt().Match(q) is { Success: true } qm
+                ? int.Parse(qm.Value, CultureInfo.InvariantCulture) : null,
+            Sockets = sockets,
+            Unidentified = lines.Any(l => l == "Unidentified"),
+            Mods = body.Where(IsMod).Select(CleanMod).ToList(),
+            Properties = body.Where(l => l.Contains(": ", StringComparison.Ordinal) && !l.StartsWith('{'))
+                .Select(l => (k: l[..l.IndexOf(": ", StringComparison.Ordinal)].Trim(), v: l[(l.IndexOf(": ", StringComparison.Ordinal) + 2)..].Trim()))
+                .GroupBy(x => x.k, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First().v, StringComparer.OrdinalIgnoreCase),
+        };
     }
+
+    private static int? IntAfter(IEnumerable<string> lines, string prefix) =>
+        lines.FirstOrDefault(l => l.StartsWith(prefix, StringComparison.Ordinal)) is { } line && FirstInt().Match(line[prefix.Length..]) is { Success: true } m
+            ? int.Parse(m.Value, CultureInfo.InvariantCulture) : null;
+
+    /// <summary>A modifier line: it has a number and is not a "Property: value" line, a separator or an advanced-text header.</summary>
+    private static bool IsMod(string l) =>
+        l.Length > 0 && !l.StartsWith("---", StringComparison.Ordinal) && !l.StartsWith('{') && !l.Contains(": ", StringComparison.Ordinal)
+        && !l.EndsWith(':') && l.Any(char.IsDigit);
+
+    private static string CleanMod(string l) => Spaces().Replace(RollRange().Replace(ModTag().Replace(l, ""), ""), " ").Trim();
+
+    [GeneratedRegex(@"\(Tier (\d+)\)")]
+    private static partial Regex TierInName();
+    [GeneratedRegex(@"\d+")]
+    private static partial Regex FirstInt();
+    [GeneratedRegex(@"\s*\((implicit|rune|enchant|crafted|desecrated|fractured|augmented|unmet)\)", RegexOptions.IgnoreCase)]
+    private static partial Regex ModTag();
+    [GeneratedRegex(@"\(\d+(\.\d+)?-\d+(\.\d+)?\)")]
+    private static partial Regex RollRange();
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex Spaces();
 }

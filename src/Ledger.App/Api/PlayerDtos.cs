@@ -67,10 +67,14 @@ public sealed record TodayDto(
 
 // ---- Loot ----
 
+/// <param name="Decision">For exchange items: the Decide verdict (SellNow, SellLater, Buy, Sell, Store, Check, Vendor) over the
+/// context bar's span, so the Loot page says the same as Find and Decide; null when Decide has no row for it.</param>
+/// <param name="SellAt">For holds: the phase to sell or convert in.</param>
+/// <param name="Advice">The Decide reason (what to do, why, from how many leagues).</param>
 public sealed record LootEntryDto(
     string Kind, int? ItemId, string Name, string? BaseType, string Group, double ValueDiv, double ValueEx, int? Listings,
     int? DropLevel, int? LevelRequired, double? Change7d, string Verdict, string? Suspect, string Note, string? Icon, string? Key,
-    PriorDto? Past = null, string? Source = null);
+    PriorDto? Past = null, string? Source = null, string? Decision = null, string? SellAt = null, string? Advice = null);
 
 /// <param name="PriceBasis">Where the prices come from: the live league, or past leagues at the same league day.</param>
 /// <param name="CurrencyHidden">Exchange items left out because they cannot drop at the character's level.</param>

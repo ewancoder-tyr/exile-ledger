@@ -70,6 +70,17 @@ public sealed partial class PlayerApi
             _ => Loc.T("Check it by hand before deciding", "Проверьте вручную, прежде чем решать"),
         };
         if (isDivine) action = "keep";
+        // Waystones and tablets below the traded tiers: neither a trade nor the NPC first, run them.
+        if (row.Kind == "other" && parsed is not null && DropCheck.Read(parsed) is { Use: true })
+        {
+            action = "use";
+            headline = Loc.T("Use it: run it yourself", "Используйте: пройдите сами");
+        }
+        // Rares and other unpriced drops: a player trade means pricing it by hand first.
+        else if (row.Kind == "other" && action == "sell")
+            headline = Loc.T("Sell it to players: price it on the trade site first", "Продайте игрокам: сначала оцените на сайте торговли");
+        else if (row.Kind == "other" && action == "check")
+            headline = Loc.T("Price-check it: it may be worth a player trade", "Проверьте цену: возможно, стоит продать игрокам");
 
         var (where, whereText) = Where(d, row, action, loot, unique);
         var (convert, convertNote) = row.Kind == "currency" ? Convert(row, store, rows, price, stackValue, isDivine, exId, chaosId, divId, d) : ([], null);
@@ -89,8 +100,10 @@ public sealed partial class PlayerApi
             {
                 "unique" when unique?.Listings is { } n => Loc.T($"NPC: worth less than your sell bar ({bar}) with {n} already listed, so players will not pay enough to bother.",
                     $"NPC: стоит меньше вашего порога продажи ({bar}), и уже выставлено {n}, так что игроки не заплатят достаточно, чтобы возиться."),
-                "base" or "other" => Loc.T("NPC: no demand for this base at this item level; crafters do not buy it.",
+                "base" => Loc.T("NPC: no demand for this base at this item level; crafters do not buy it.",
                     "NPC: на эту базу с таким уровнем предмета спроса нет; крафтеры её не покупают."),
+                "other" => Loc.T("NPC, for gold: nothing on it that players pay for. Rares and magic items can be disenchanted for shards instead.",
+                    "Торговцу (NPC), за золото: игроки за такое не платят. Редкие и магические предметы можно вместо этого распылить на осколки."),
                 _ => Loc.T($"NPC: worth less than your sell bar ({bar}), not worth a player trade.", $"NPC: стоит меньше вашего порога продажи ({bar}), не стоит сделки с игроком."),
             });
         if (row.Kind == "currency")
@@ -116,6 +129,15 @@ public sealed partial class PlayerApi
             return ("players", Loc.T($"Players, from your Merchant tab: people trade it{listed} and it is worth more than your sell bar ({bar}).",
                 $"Игрокам, через вкладку торговца: им торгуют{listed}, и он стоит больше вашего порога продажи ({bar})."));
         }
+        if (action == "use")
+            return ("self", Loc.T("Yourself: run it. Not worth a player trade at this tier; vendor the ones you have outgrown.",
+                "Сами: пройдите его. На этом уровне сделка с игроком не стоит того; ненужные продайте торговцу."));
+        if (row.Kind == "other")
+            return action == "check"
+                ? ("check", Loc.T("Maybe players: no price feed for rares, so search the trade site for its best modifiers. If similar ones list for under a few Exalted, vendor it.",
+                    "Возможно, игрокам: цен на редкие предметы нет, так что поищите на сайте торговли по его лучшим свойствам. Если похожие стоят меньше нескольких Exalted — торговцу."))
+                : ("players", Loc.T("Players, from your Merchant tab. No price feed for rares, so search the trade site for its best modifiers to set the price.",
+                    "Игрокам, через вкладку торговца. Цен на редкие предметы нет, так что задайте цену по поиску его лучших свойств на сайте торговли."));
         return action == "check"
             ? ("check", Loc.T("Unclear: no price feed for bases or rares. Price-check it on the trade site; vendor it if nobody lists one.",
                 "Неясно: цен на базы и редкие предметы нет. Проверьте цену на сайте торговли; если никто не выставляет — продайте торговцу."))

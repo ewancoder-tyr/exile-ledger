@@ -41,8 +41,9 @@ public sealed record Asset(
 /// <param name="DivineKey">The Divine Orb's key: the yardstick, always a store of value.</param>
 /// <param name="StoreKey">The asset that held value better than Divines (from <see cref="StoreOfValue.Best"/>); null when nothing did.</param>
 /// <param name="Rules">The thresholds; <see cref="DecideRules.Default"/> unless the player moved them.</param>
+/// <param name="StoreName">The name of <paramref name="StoreKey"/>'s asset, for the Divine's reason.</param>
 public sealed record DecideInput(int FromPhase, int TargetPhase, double? DivVsBasket, double MinSellDiv, double ExPerDiv, string DivineKey, string? StoreKey,
-    DecideRules? Rules = null)
+    DecideRules? Rules = null, string? StoreName = null)
 {
     public DecideRules R => Rules ?? DecideRules.Default;
 }
@@ -158,8 +159,8 @@ public static class Decide
             return D(Decision.Store, input.StoreKey is null
                 ? Loc.T($"Keep your wealth here between trades: nothing liquid held value better in past leagues.{inflation}",
                     $"Держите капитал здесь между сделками: в прошлых лигах ничто ликвидное не сохраняло стоимость лучше.{inflation}")
-                : Loc.T($"Keep your wealth here between trades; the other store-of-value row did better in every past league.{inflation}",
-                    $"Держите капитал здесь между сделками; другая строка «Хранить» была лучше в каждой прошлой лиге.{inflation}"));
+                : Loc.T($"The yardstick and the safe default: keep your wealth here between trades.{inflation} {input.StoreName ?? "One other liquid item"} held value even better in every past league; keep at most a fifth of your wealth there.",
+                    $"Мерило и надёжный выбор по умолчанию: держите капитал здесь между сделками.{inflation} {input.StoreName ?? "Один другой ликвидный предмет"} сохранял стоимость ещё лучше в каждой прошлой лиге; держите в нём не больше пятой части капитала."));
         }
         if (a.Key == input.StoreKey)
         {

@@ -6,7 +6,7 @@
   },
   "servers": [
     {
-      "url": "http://127.0.0.1:33309/"
+      "url": "http://127.0.0.1:32943/"
     }
   ],
   "paths": {
@@ -4812,6 +4812,24 @@
             ]
           },
           "source": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "decision": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sellAt": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "advice": {
             "type": [
               "null",
               "string"

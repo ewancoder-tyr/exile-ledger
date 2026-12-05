@@ -93,12 +93,16 @@ describe('help widgets', () => {
     expect(initialOpen('today', localStorage)).toBe(false);
   });
 
-  it('the help bar starts its page tour', () => {
+  it('guides start hidden behind a pill; opened, the help bar starts its page tour', () => {
+    localStorage.removeItem('view.help');
     TestBed.configureTestingModule({ imports: [PageHelpComponent], providers: [provideRouter([])] });
     const f = TestBed.createComponent(PageHelpComponent);
     f.componentRef.setInput('key', 'today');
     f.detectChanges();
     const el = f.nativeElement as HTMLElement;
+    expect(el.textContent).not.toContain(pageHelp('today')!.question);
+    (el.querySelector('button.pill') as HTMLButtonElement).click();
+    f.detectChanges();
     expect(el.textContent).toContain(pageHelp('today')!.question);
     (el.querySelector('button.tour') as HTMLButtonElement).click();
     const t = TestBed.inject(TourService).tour();

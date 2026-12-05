@@ -1,4 +1,5 @@
 using System.Globalization;
+using Dapper;
 using Ledger.Core;
 using Ledger.Core.Analytics;
 
@@ -46,6 +47,12 @@ public sealed partial class PlayerApi
         else if (parsed is not null) ranked = MatchParsed(rows, parsed);
         else ranked = MatchText(rows, text);
 
+        // A base name typed by hand (a waystone tier, a jewel, any equipment base): read like a plain drop of that base,
+        // unless something the app prices or keeps a reference row for has exactly that name.
+        if (key is not { Length: > 0 } && parsed is null && !ranked.Any(r => r.Name.Equals(text, StringComparison.OrdinalIgnoreCase))
+            && await TypedBaseAsync(text, ct) is { } typed)
+            return new LookupDto(text, null, ranked.Take(LookupMatches).Select(Hit).ToList(), await DossierAsync(user, res, OtherRow(typed), typed, ct), null);
+
         var matches = ranked.Take(LookupMatches + 1).Select(Hit).ToList();
         if (ranked.Count > 0)
             return new LookupDto(text, parsedDto, matches.Skip(1).ToList(), await DossierAsync(user, res, ranked[0], parsed, ct), null);
@@ -66,15 +73,9 @@ public sealed partial class PlayerApi
                 return new LookupDto(text, parsedDto, found.Skip(1).Take(LookupMatches).Select(Hit).ToList(), await DossierAsync(user, res, found[0], parsed, ct), null);
         }
 
-        // A non-unique drop no reference row knows: the non-unique rules still give a verdict.
+        // A non-unique drop no reference row knows, or one whose modifiers carry the verdict: read the item itself.
         if (parsed is { Rarity: "Rare" or "Magic" or "Normal" })
-        {
-            var (verdict, why) = NonUnique.Verdict(parsed.Rarity, parsed.BaseType ?? parsed.Name, parsed.ItemLevel);
-            var row = new DecideRowDto("x:" + (parsed.BaseType ?? parsed.Name), "other", null, parsed.Name, parsed.BaseType, parsed.ItemClass ?? "",
-                null, null, verdict.ToString(), Decide.Label(verdict), why, null, null, null, null, null, null, null, false, null, null, null, null,
-                null, null, null, null, null, null, null);
-            return new LookupDto(text, parsedDto, [], await DossierAsync(user, res, row, parsed, ct), null);
-        }
+            return new LookupDto(text, parsedDto, [], await DossierAsync(user, res, OtherRow(parsed), parsed, ct), null);
         var message = text.Length == 0
             ? Loc.T("Type a name (currency, unique, base) or paste an item copied in game with Ctrl+C.",
                 "Введите название (валюта, уникальный предмет, база) или вставьте предмет, скопированный в игре через Ctrl+C.")
@@ -96,14 +97,60 @@ public sealed partial class PlayerApi
                 .ThenByDescending(r => r.PriceDiv is not null).ToList();
         if (item.Rarity is "Rare" or "Magic" or "Normal")
         {
+            // Modifiers, waystone tiers and jewels are read from the item itself (DropCheck); only a plain wanted base
+            // opens its reference row, which also carries the timing of bases like it.
+            var read = DropCheck.Read(item);
+            if (read.Signals.Count > 0 || read.Use || item.Unidentified || IsReadByKind(item)) return [];
             var hit = NonUnique.Match(item.BaseType ?? item.Name, item.ItemLevel);
             if (hit is null) return [];
             var key = $"b:{hit.BaseType}|{hit.MinItemLevel}";
             return rows.Where(r => r.Key == key).Concat(rows.Where(r => r.Kind == "base" && r.Key != key && r.Name == hit.BaseType)).ToList();
         }
         var currency = rows.Where(r => r.Kind == "currency" && r.ItemId is not null).ToList();
+        // Uncut gems: the level line picks the exchange item ("Uncut Skill Gem (Level 19)"), never the most traded level.
+        name = item.LookupName.Trim();
+        var exact = currency.Where(r => r.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (exact.Count > 0) return exact;
+        if (item.GemLevel is not null && name.StartsWith("Uncut ", StringComparison.OrdinalIgnoreCase)) return [];
         var match = HoldingsParser.Match(name, currency.Select(r => (r.ItemId!.Value, r.Name)).ToList());
         return match is { } m ? currency.Where(r => r.ItemId == m.Id).ToList() : MatchText(rows, name);
+    }
+
+    /// <summary>Waystones, tablets and jewels are judged by what they are, not by a reference base row.</summary>
+    private static bool IsReadByKind(ItemText item) =>
+        (item.ItemClass ?? "") is var c && (c.Contains("Waystone", StringComparison.OrdinalIgnoreCase) || c.Contains("Jewel", StringComparison.OrdinalIgnoreCase)
+                                            || c.Contains("Tablet", StringComparison.OrdinalIgnoreCase) || item.Name.StartsWith("Waystone", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>A Find row for a non-unique drop, with the verdict <see cref="DropCheck"/> reads from it.</summary>
+    private static DecideRowDto OtherRow(ItemText item)
+    {
+        var read = DropCheck.Read(item);
+        return new DecideRowDto("x:" + (item.BaseType ?? item.Name), "other", null, item.Name, item.BaseType, item.ItemClass ?? "",
+            null, null, read.Decision.ToString(), Decide.Label(read.Decision), read.Reason, null, null, null, null, null, null, null, false, null, null, null, null,
+            null, null, null, null, null, null, null);
+    }
+
+    /// <summary>Game-data classes a typed base name is read for, mapped to the class name the game's Ctrl+C text uses.</summary>
+    private static readonly Dictionary<string, string> TypedClasses = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Map"] = "Waystones", ["Jewel"] = "Jewels", ["Body Armour"] = "Body Armours", ["Helmet"] = "Helmets", ["Glove"] = "Gloves", ["Gloves"] = "Gloves",
+        ["Boots"] = "Boots", ["Shield"] = "Shields", ["Buckler"] = "Bucklers", ["Focus"] = "Foci", ["Ring"] = "Rings", ["Amulet"] = "Amulets", ["Belt"] = "Belts",
+        ["Quiver"] = "Quivers", ["Wand"] = "Wands", ["Staff"] = "Staves", ["Warstaff"] = "Quarterstaves", ["Sceptre"] = "Sceptres", ["Bow"] = "Bows",
+        ["Crossbow"] = "Crossbows", ["Spear"] = "Spears", ["Talisman"] = "Talismans", ["Flail"] = "Flails", ["One Hand Mace"] = "One Hand Maces",
+        ["Two Hand Mace"] = "Two Hand Maces", ["One Hand Sword"] = "One Hand Swords", ["Two Hand Sword"] = "Two Hand Swords", ["One Hand Axe"] = "One Hand Axes",
+        ["Two Hand Axe"] = "Two Hand Axes", ["Dagger"] = "Daggers", ["Claw"] = "Claws", ["LifeFlask"] = "Life Flasks", ["ManaFlask"] = "Mana Flasks",
+        ["UtilityFlask"] = "Charms", ["Relic"] = "Relics",
+    };
+
+    /// <summary>A typed name that is a game base (exact name, case ignored), as a modifier-less normal item; null otherwise.</summary>
+    private async Task<ItemText?> TypedBaseAsync(string text, CancellationToken ct)
+    {
+        if (text.Length < 3) return null;
+        await using var c = await db.OpenAsync(ct);
+        var hit = await c.QueryFirstOrDefaultAsync<(string name, string cls)?>(new CommandDefinition(
+            "SELECT name, item_class FROM game_base WHERE lower(name) = lower(@text) ORDER BY drop_level DESC LIMIT 1", new { text }, cancellationToken: ct));
+        if (hit is not { } h || !TypedClasses.TryGetValue(h.cls, out var cls)) return null;
+        return ItemText.Parse($"Item Class: {cls}\nRarity: Normal\n{h.name}\n--------\n");
     }
 
     /// <summary>Rows for typed text, best first: exact name, name prefix, name contains it, every word in the name, every
@@ -269,7 +316,17 @@ public sealed partial class PlayerApi
         // 2. As a drop (Loot page).
         if (loot is not null)
             p.Add(new("loot", Loc.T($"As a drop: {loot.Note}", $"Как дроп: {loot.Note}"), loot.Verdict is "sell" or "keep" ? "good" : "info"));
-        if (parsed is { Rarity: "Rare" } && row.Kind is "base" or "other")
+        if (row.Kind == "other" && parsed is not null)
+        {
+            var read = DropCheck.Read(parsed);
+            if (read.Signals.Count > 0)
+                p.Add(new("loot", Loc.T($"What counts on it: {string.Join(", ", read.Signals)}.", $"Что в нём ценно: {string.Join(", ", read.Signals)}."),
+                    read.Decision is Decision.Sell or Decision.Check ? "good" : "info"));
+            else if (parsed.Mods.Count == 0 && !parsed.Unidentified && parsed.WaystoneTier is null)
+                p.Add(new("loot", Loc.T("No modifiers read: paste the item itself (Ctrl+C in game) to have its modifiers judged.",
+                    "Свойства не прочитаны: вставьте сам предмет (Ctrl+C в игре), чтобы оценить его свойства."), "warn"));
+        }
+        else if (parsed is { Rarity: "Rare" } && row.Kind == "base")
             p.Add(new("loot", Loc.T("A rare's modifiers can be worth far more than its base: judge them yourself or price-check on the trade site.",
                 "Свойства редкого предмета могут стоить намного больше базы: оцените их сами или проверьте цену на сайте торговли."), "warn"));
 

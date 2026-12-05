@@ -2903,6 +2903,9 @@ export interface components {
             key: null | string;
             past?: null | components["schemas"]["PriorDto"];
             source?: null | string;
+            decision?: null | string;
+            sellAt?: null | string;
+            advice?: null | string;
         };
         LootFilterInfoDto: {
             custom: boolean;

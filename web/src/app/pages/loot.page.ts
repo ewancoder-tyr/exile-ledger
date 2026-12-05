@@ -49,11 +49,33 @@ export function pickEntries(
     .sort((a, b) => b.valueDiv - a.valueDiv);
 }
 
-/** Rows hidden from the main lists: suspect prices (any verdict), vendor trash and cheap currency. */
+/** What to do with a looted exchange item, from its Decide verdict (the loot verdict when Decide has no row):
+ * convert it now, hold it and convert later, sell it whenever, or none of these (cheap, no call: the "other" list). */
+export type CurrencyGroup = 'now' | 'later' | 'whenever' | null;
+export function currencyGroup(e: LootEntryDto): CurrencyGroup {
+  switch (e.decision) {
+    case 'SellNow': return 'now';
+    case 'SellLater': case 'Buy': return 'later';
+    case 'Sell': return 'whenever';
+    case null: case undefined: return e.verdict === 'keep' ? 'later' : e.verdict === 'sell' ? 'whenever' : null;
+    default: return null;
+  }
+}
+
+/** Exchange items in one group matching the search: "convert now" biggest fall first is the API's order, so by value here. */
+export function pickCurrency(entries: readonly LootEntryDto[], q: string, group: Exclude<CurrencyGroup, null>): LootEntryDto[] {
+  const terms = searchTerms(q);
+  return entries
+    .filter((e) => currencyGroup(e) === group)
+    .filter((e) => matchesAll(terms, e.name, e.baseType, e.group))
+    .sort((a, b) => b.valueDiv - a.valueDiv);
+}
+
+/** Rows hidden from the main lists: suspect prices (any verdict), vendor trash, and exchange items with no call. */
 export function otherEntries(entries: readonly LootEntryDto[], q: string): LootEntryDto[] {
   const terms = searchTerms(q);
   return entries
-    .filter((e) => !!e.suspect || e.verdict === 'vendor' || e.verdict === 'low')
+    .filter((e) => !!e.suspect || (e.kind === 'currency' ? currencyGroup(e) === null : e.verdict === 'vendor' || e.verdict === 'low'))
     .filter((e) => matchesAll(terms, e.name, e.baseType, e.group))
     .sort((a, b) => b.valueDiv - a.valueDiv);
 }
@@ -117,10 +139,15 @@ const T = dict({
     more: (n: number) => `+${n} more — narrow with search`,
     currencyTitle: 'Currency & exchange items',
     tradeOnCx: 'trade on the Currency Exchange',
-    sell: 'Sell',
-    keepTitle: 'Keep — usually rises by your horizon',
-    showOthers: (n: number) => `Show suspect prices, cheap currency and vendor items (${n})`,
-    othersNote: 'Suspect rows have too few listings to trust the price: check the trade site before you sell. "Vendor" items are worth less than the sell threshold; cheap currency is still worth keeping for crafting or selling in bulk.',
+    nowTitle: 'Convert now: usually falls',
+    nowNote: 'Past leagues: it lost value against Divines by the end of your span. Sell it on the exchange (cheap ones in bulk) and hold Divines, or what Where to hold ranks first.',
+    laterTitle: 'Hold, convert later: usually rises',
+    laterNote: 'Past leagues: it gained against Divines. Keep what you loot and convert it around the phase shown.',
+    wheneverTitle: 'Sell whenever: no edge either way',
+    wheneverNote: 'Worth a trade, but past leagues do not agree on a direction: sell when convenient.',
+    sellAt: (p: string) => `convert around ${p}`,
+    showOthers: (n: number) => `Show suspect prices, cheap currency with no call, and vendor items (${n})`,
+    othersNote: 'Suspect rows have too few listings to trust the price: check the trade site before you sell. "Vendor" items are worth less than the sell threshold; cheap currency with no clear rise or fall is still worth keeping for crafting or selling in bulk.',
     filterTitle: 'Loot filter',
     baseCustom: (n: string) => `base: ${n} (custom)`,
     baseNeverSink: 'base: NeverSink',
@@ -180,10 +207,15 @@ const T = dict({
     more: (n) => `ещё +${n} — уточните поиском`,
     currencyTitle: 'Валюта и предметы биржи',
     tradeOnCx: 'торгуйте на бирже валют',
-    sell: 'Продать',
-    keepTitle: 'Оставить — обычно дорожает к вашему горизонту',
-    showOthers: (n) => `Показать подозрительные цены, дешёвую валюту и предметы для торговца (${n})`,
-    othersNote: 'У подозрительных строк слишком мало предложений, чтобы доверять цене: перед продажей проверьте сайт торговли. Предметы «торговцу» стоят меньше порога продажи; дешёвую валюту всё равно стоит оставить для крафта или продажи оптом.',
+    nowTitle: 'Обменять сейчас: обычно дешевеет',
+    nowNote: 'Прошлые лиги: к концу вашего периода дешевел относительно Divine. Продайте на бирже (дешёвое — оптом) и держите Divine или то, что первым стоит в «Где хранить».',
+    laterTitle: 'Держать, обменять позже: обычно дорожает',
+    laterNote: 'Прошлые лиги: дорожал относительно Divine. Оставляйте добытое и обменяйте около указанной фазы.',
+    wheneverTitle: 'Продать когда угодно: без явного преимущества',
+    wheneverNote: 'Стоит сделки, но прошлые лиги не согласны в направлении: продайте, когда удобно.',
+    sellAt: (p) => `обменять около ${p}`,
+    showOthers: (n) => `Показать подозрительные цены, дешёвую валюту без сигнала и предметы для торговца (${n})`,
+    othersNote: 'У подозрительных строк слишком мало предложений, чтобы доверять цене: перед продажей проверьте сайт торговли. Предметы «торговцу» стоят меньше порога продажи; дешёвую валюту без явного роста или падения всё равно стоит оставить для крафта или продажи оптом.',
     filterTitle: 'Фильтр добычи',
     baseCustom: (n) => `основа: ${n} (свой)`,
     baseNeverSink: 'основа: NeverSink',
@@ -243,6 +275,7 @@ const T = dict({
     .filter-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
     a.btn { background: var(--panel-2); border: 1px solid var(--border); border-radius: 4px; padding: 3px 9px; color: var(--accent); }
     .table-wrap.short { max-height: 520px; }
+    .group-note { font-size: .75rem; margin: 0 0 6px; }
   `,
   template: `
     <div class="panel-head">
@@ -323,16 +356,14 @@ const T = dict({
         </section>
         <section class="panel" data-help="loot.currency">
           <div class="panel-head"><h2>{{ t.currencyTitle }}</h2><span class="muted">{{ t.tradeOnCx }}</span></div>
-          <h3 class="up">{{ t.sell }}</h3>
-          <div class="table-wrap short">
-            <ng-container *ngTemplateOutlet="entryTable; context: { $implicit: currencySell().slice(0, top), unique: false }" />
-          </div>
-          @if (currencySell().length > top) { <div class="more">{{ t.more(currencySell().length - top) }}</div> }
-          <h3 style="margin-top: 12px; color: var(--ex)">{{ t.keepTitle }}</h3>
-          <div class="table-wrap short">
-            <ng-container *ngTemplateOutlet="entryTable; context: { $implicit: currencyKeep().slice(0, top), unique: false }" />
-          </div>
-          @if (currencyKeep().length > top) { <div class="more">{{ t.more(currencyKeep().length - top) }}</div> }
+          @for (g of groups; track g.key) {
+            <h3 [style.color]="g.color" [style.margin-top.px]="$first ? 0 : 12">{{ g.title }}</h3>
+            <p class="muted group-note">{{ g.note }}</p>
+            <div class="table-wrap short">
+              <ng-container *ngTemplateOutlet="entryTable; context: { $implicit: currency()[g.key].slice(0, top), unique: false }" />
+            </div>
+            @if (currency()[g.key].length > top) { <div class="more">{{ t.more(currency()[g.key].length - top) }}</div> }
+          }
         </section>
       </div>
 
@@ -408,7 +439,9 @@ const T = dict({
                 <td class="num" [title]="pastCellTip(e.past, unique)">
                   @if (shownPast(e.past); as p) {<span [class]="sign(p.expected)">{{ p.expected | pct: 0 }}</span><span class="n muted">n{{ p.n }}</span>} @else {<span class="muted">—</span>}</td>
               }
-              @if (vis().has('note')) { <td class="note-cell" [title]="e.note">{{ e.note }}</td> }
+              @if (vis().has('note')) {
+                <td class="note-cell" [title]="e.advice ?? e.note">@if (e.sellAt) { <span class="chip">{{ t.sellAt(e.sellAt) }}</span> }{{ e.advice ?? e.note }}</td>
+              }
             </tr>
           } @empty {
             <tr><td colspan="7" class="muted">{{ t.nothing }}</td></tr>
@@ -460,8 +493,16 @@ export class LootPage {
 
   protected readonly q = signal('');
   protected readonly uniquesSell = computed(() => pickEntries(this.dto()?.uniques ?? [], this.q(), { verdicts: ['sell'] }));
-  protected readonly currencySell = computed(() => pickEntries(this.dto()?.currency ?? [], this.q(), { verdicts: ['sell'] }));
-  protected readonly currencyKeep = computed(() => pickEntries(this.dto()?.currency ?? [], this.q(), { verdicts: ['keep'] }));
+  protected readonly groups = [
+    { key: 'now', title: T.nowTitle, note: T.nowNote, color: 'var(--down)' },
+    { key: 'later', title: T.laterTitle, note: T.laterNote, color: 'var(--ex)' },
+    { key: 'whenever', title: T.wheneverTitle, note: T.wheneverNote, color: 'var(--up)' },
+  ] as const;
+  protected readonly currency = computed(() => {
+    const all = this.dto()?.currency ?? [];
+    const q = this.q();
+    return { now: pickCurrency(all, q, 'now'), later: pickCurrency(all, q, 'later'), whenever: pickCurrency(all, q, 'whenever') };
+  });
   protected readonly others = computed(() => otherEntries([...(this.dto()?.uniques ?? []), ...(this.dto()?.currency ?? [])], this.q()));
   protected readonly othersOpen = signal(false);
   /** The past-leagues column only appears once some entry has poe2scout history. */

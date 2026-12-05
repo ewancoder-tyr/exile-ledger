@@ -133,7 +133,8 @@ public sealed partial class PlayerApi
 
         var rules = ctx.Rules;
         var minSellDiv = exPerDiv > 0 ? ctx.Profile.LootMinEx / exPerDiv : 0;
-        var input = new DecideInput(from.Index, target.Index, divVsBasket, minSellDiv, exPerDiv, divineKey, storeKey, rules);
+        var storeName = storeKey is null ? null : assets.FirstOrDefault(x => x.a.Key == storeKey).a?.Name;
+        var input = new DecideInput(from.Index, target.Index, divVsBasket, minSellDiv, exPerDiv, divineKey, storeKey, rules, storeName);
         var extra = assets.ToDictionary(x => x.a.Key);
         var decisions = Decide.Run(assets.Select(x => x.a), input);
         var rows = decisions.Select(d =>

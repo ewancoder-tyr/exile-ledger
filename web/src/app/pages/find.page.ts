@@ -61,8 +61,8 @@ const T = dict({
     rulesNote: 'No documented source prices PoE2 bases or rares; these come from community sources. Check the trade site before listing.',
     appliesTo: 'Applies to', rule: 'Rule',
     footer: 'Medians over past leagues are priors, not forecasts; 1.0 is free-to-play with a new player base. Unique prices are asking prices.',
-    act: { sell: 'Sell', vendor: 'Vendor', hold: 'Hold', keep: 'Keep', check: 'Check' } as Record<string, string>,
-    whereK: 'Sells to', whereV: { exchange: 'Currency Exchange', players: 'Players', npc: 'NPC vendor', check: 'unclear' } as Record<string, string>,
+    act: { sell: 'Sell', vendor: 'Vendor', hold: 'Hold', keep: 'Keep', check: 'Check', use: 'Use' } as Record<string, string>,
+    whereK: 'Sells to', whereV: { exchange: 'Currency Exchange', players: 'Players', npc: 'NPC vendor', check: 'unclear', self: 'nobody: run it' } as Record<string, string>,
     yourStack: (n: number) => `your ${n}`,
     timeline: 'Timeline: what it is worth if you hold it', now: 'Now', sellHere: 'sell here', spanEnd: 'your span ends',
     nLeagues: (n: number) => `${n} league${n === 1 ? '' : 's'}`,
@@ -108,8 +108,8 @@ const T = dict({
     rulesNote: 'Ни один документированный источник не даёт цены баз и редких предметов PoE2; правила из источников сообщества. Перед выставлением проверьте сайт торговли.',
     appliesTo: 'Относится к', rule: 'Правило',
     footer: 'Медианы по прошлым лигам — приоры, а не прогнозы; 1.0 бесплатна, и игроков будет много новых. Цены уникальных — запрашиваемые.',
-    act: { sell: 'Продать', vendor: 'Торговцу', hold: 'Держать', keep: 'Хранить', check: 'Проверить' },
-    whereK: 'Кому продать', whereV: { exchange: 'Биржа валют', players: 'Игрокам', npc: 'Торговцу (NPC)', check: 'неясно' },
+    act: { sell: 'Продать', vendor: 'Торговцу', hold: 'Держать', keep: 'Хранить', check: 'Проверить', use: 'Использовать' },
+    whereK: 'Кому продать', whereV: { exchange: 'Биржа валют', players: 'Игрокам', npc: 'Торговцу (NPC)', check: 'неясно', self: 'никому: пройдите сами' },
     yourStack: (n) => `ваши ${n}`,
     timeline: 'Шкала: сколько он будет стоить, если держать', now: 'Сейчас', sellHere: 'продать здесь', spanEnd: 'конец вашего периода',
     nLeagues: (n) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'лига' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'лиги' : 'лиг'}`,
@@ -206,6 +206,7 @@ export function phaseRows(c: CompareDto | null | undefined, key: string): { phas
     .do.hold { border-left-color: var(--accent); } .do.hold .act { color: var(--accent); }
     .do.keep { border-left-color: var(--up); } .do.keep .act { color: var(--up); }
     .do.check { border-left-color: var(--warn); } .do.check .act { color: var(--warn); }
+    .do.use { border-left-color: var(--ex); } .do.use .act { color: var(--ex); }
     .where { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; margin-top: 4px; }
     .where .wk { color: var(--muted); }
     .wb { font: 600 .8125rem var(--mono); padding: 1px 8px; border-radius: 8px; border: 1px solid var(--border); }

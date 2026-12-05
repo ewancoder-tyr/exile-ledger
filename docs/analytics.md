@@ -185,6 +185,17 @@ my Divines?".
 - **Non-unique items** have no price feed (poe.ninja's `BaseType` overview is PoE1 only; the trade API is off limits), so
   they come from a hand-kept reference (`NonUnique`, `NonUniqueData`): bases crafters want by item level, plus rules of
   thumb for rares. The price-check box uses it for normal, magic and rare items.
+- **Pasted drops are read by their modifiers** (`DropCheck`, 2026-12-05): Find and the Loot price check parse the item's
+  modifier lines and properties (`ItemText`: mods, gem level, waystone tier, quality, sockets, unidentified) and answer
+  "player trade or NPC". Gear scores coarse strong/good signals (+skill levels, movement speed on boots, life, total
+  resistances, Spirit, physical/spell damage, speed, crit, rarity, energy shield; over-quality/sockets): ≥ 4 points or two
+  strong → sell to players (price on the trade site), ≥ 2 → price-check, else NPC (or disenchant/salvage). Boots below 20%
+  movement speed are vendored. Waystones: T15+ rare (or high quantity) sell, lower tiers are "use it" (run them).
+  Tablets, jewels (3+ wanted modifiers) and unidentified rares have their own rules. A base name typed into Find
+  (`game_base`) gets the same reading without modifiers. Thresholds are rules of thumb: VERIFY against the 1.0 tiers.
+- **Looted currency on the Loot page** is grouped by its Decide verdict: convert now (usually falls), hold and convert
+  around a phase (usually rises), sell whenever (no edge); cheap items with no call are in the collapsed list. The row
+  note is the Decide reason, so Loot, Find and Decide say the same thing.
 - **When to sell a wanted base** (`BaseLifecycle`, research report 4): PoE1's plain ilvl 82–86 bases from poe.ninja's
   PoE1 data dumps, per class, as two estimates of the move in Divines: PoE1 directly, and the PoE1 move in Chaos carried
   over to PoE2's Exalted (bases are priced in the everyday currency) times PoE2's measured Exalted-in-Divines move. A
@@ -246,7 +257,8 @@ asset to park wealth in over *your* horizon, after costs; Long term = the perman
   and Loot price checks link to the item or unique.
 - **Help** (`web/src/app/help/`): content is data (`help/pages/<group>.ts`, one `PageHelp` per page: question, what, why,
   cadence, how-to, tour steps, scenarios, related pages). `<app-page-help key>` under each title is a slim bar that opens
-  into the how-to and scenarios (open on first visit, then remembered per page). **▶ Take the tour** (or `?` anywhere)
+  into the how-to and scenarios (open on first visit, then remembered per page). Guides are off by default (2026-12-05):
+  each page shows a small "? Guide" pill, and the context bar's Guides button turns them all on. **▶ Take the tour** (or `?` anywhere)
   dims the page and moves an animated spotlight over `data-help="<page>.<part>"` elements; each scenario's "Show me"
   runs a short tour with its own text. `appTerm="<key>"` marks a glossary term: dotted underline, tooltip with what it is
   and how to use it (an existing `title` becomes the tooltip's "Here:" note). Glossary: `help/glossary.ts` plus each

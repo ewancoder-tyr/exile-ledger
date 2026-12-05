@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { ApiService } from '../api/api.service';
 import type { LootEntryDto } from '../api/types';
-import { LootPage, fmtValue, otherEntries, pickEntries, verdictLabel } from './loot.page';
+import { LootPage, currencyGroup, fmtValue, otherEntries, pickCurrency, pickEntries, verdictLabel } from './loot.page';
 
 function e(name: string, valueDiv: number, verdict: string, opts: Partial<LootEntryDto> = {}): LootEntryDto {
   return {
@@ -31,6 +31,19 @@ describe('loot helpers', () => {
   it('collects suspect, vendor and low rows for the collapsed section', () => {
     const rows = [e('A', 1, 'sell'), e('B', 2, 'sell', { suspect: 'few' }), e('C', 0, 'vendor'), e('D', 0.5, 'low'), e('E', 3, 'keep')];
     expect(otherEntries(rows, '').map((r) => r.name)).toEqual(['B', 'D', 'C']);
+  });
+
+  it('groups exchange items by their Decide verdict, falling back to the loot verdict', () => {
+    const c = (name: string, v: number, verdict: string, decision?: string) => e(name, v, verdict, { kind: 'currency', decision: decision ?? null });
+    const rows = [
+      c('Jeweller', 0.09, 'sell', 'SellNow'), c('Splinter', 0.004, 'low', 'SellNow'), c('Annul', 0.07, 'sell', 'Buy'),
+      c('Chaos', 0.02, 'low', 'SellLater'), c('Regal', 0.05, 'sell', 'Sell'), c('Wisdom', 0.0001, 'low', 'Vendor'), c('Old', 0.3, 'keep'),
+    ];
+    expect(pickCurrency(rows, '', 'now').map((r) => r.name)).toEqual(['Jeweller', 'Splinter']);
+    expect(pickCurrency(rows, '', 'later').map((r) => r.name)).toEqual(['Old', 'Annul', 'Chaos']);
+    expect(pickCurrency(rows, '', 'whenever').map((r) => r.name)).toEqual(['Regal']);
+    expect(currencyGroup(rows[5])).toBeNull();
+    expect(otherEntries(rows, '').map((r) => r.name)).toEqual(['Wisdom']);
   });
 
   it('labels verdicts, passing unknown ones through', () => {

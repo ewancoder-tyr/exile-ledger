@@ -683,7 +683,13 @@ public sealed partial class PlayerApi(Db db, Queries queries, PlayerRepository p
         var u = Loot.Classify(uniques.Select(x => x.c), profile, exPerDiv).Select(e => WithPast(ToDto(e, e.Item.Key), priors)).ToList();
         // With a level set, exchange items are kept only when they can drop for that character; the rest (endgame
         // mechanics, higher tiers) is counted so the page can say what was left out.
-        var cur = Loot.Classify(currency, profile, exPerDiv).Select(e => ToDto(e, null)).ToList();
+        // Each exchange item also carries its Decide verdict (convert now, hold and convert later, sell whenever), the one
+        // Find and Decide show for the same span and rules.
+        var decide = (await DecideCoreAsync(user, ct)).Dto.Rows.Where(r => r.Kind == "currency" && r.ItemId is not null)
+            .GroupBy(r => r.ItemId!.Value).ToDictionary(g => g.Key, g => g.First());
+        var cur = Loot.Classify(currency, profile, exPerDiv).Select(e => ToDto(e, null))
+            .Select(e => e.ItemId is { } id && decide.TryGetValue(id, out var r) ? e with { Decision = r.Decision, SellAt = r.SellAt, Advice = r.Reason } : e)
+            .ToList();
         var hidden = currency.Count - cur.Count;
         return new LootDto(ctx.Dto, priceLeague, asOf is null ? null : Unix(asOf.Value), exPerDiv, profile.CharacterLevel, profile.LootMinEx, u, cur,
             await UniqueAccuracyAsync(ctx, ct), basis, hidden);
@@ -718,15 +724,22 @@ public sealed partial class PlayerApi(Db db, Queries queries, PlayerRepository p
         if (item.Rarity is "Rare" or "Magic" or "Normal")
         {
             // No price feed for bases or rares: the hand-kept reference of bases crafters want (Decide page) answers.
-            var (verdict, why) = NonUnique.Verdict(item.Rarity, item.BaseType ?? item.Name, item.ItemLevel);
-            if (NonUnique.Match(item.BaseType ?? item.Name, item.ItemLevel) is { } hit && verdict is Decision.Sell or Decision.Check)
+            // No price feed for bases or rares: the item's own modifiers (DropCheck) and the hand-kept base reference answer.
+            var read = DropCheck.Read(item);
+            var (verdict, why) = (read.Decision, read.Reason);
+            if (read.Signals.Count == 0 && !read.Use && NonUnique.Match(item.BaseType ?? item.Name, item.ItemLevel) is { } hit && verdict is Decision.Sell or Decision.Check)
                 why = await BaseTimingAsync(ctx, hit, verdict, why, ct);
+            why = $"{Decide.Label(verdict)}: {why}";
             return new(true, item.ItemClass, item.Rarity, item.Name, item.BaseType, item.StackSize, false, null, [], why);
         }
         if (string.Equals(name, Anchors.NameOf(Anchors.Divine), StringComparison.OrdinalIgnoreCase))
             return new(true, item.ItemClass, item.Rarity, item.Name, item.BaseType, item.StackSize, true, null, [],
                 Loc.T("Divine Orb: the main currency. Keep it; everything here is priced in Divines.", "Divine Orb: основная валюта. Оставьте её; всё здесь оценено в Divine."));
-        var match = HoldingsParser.Match(name, currency.Where(c => c.ItemId is not null).Select(c => (c.ItemId!.Value, c.Name)).ToList());
+        var priced = currency.Where(c => c.ItemId is not null).Select(c => (c.ItemId!.Value, c.Name)).ToList();
+        // Uncut gems: the level line picks the exchange item, never the most traded level.
+        var match = item.GemLevel is not null && item.LookupName != item.Name
+            ? priced.Where(c => c.Name.Equals(item.LookupName, StringComparison.OrdinalIgnoreCase)).Select(c => ((int Id, string Name)?)c).FirstOrDefault()
+            : HoldingsParser.Match(name, priced);
         if (match is null)
             return new(true, item.ItemClass, item.Rarity, item.Name, item.BaseType, item.StackSize, false, null, [],
                 Loc.T($"No exchange price for {name} in {priceLeague}.", $"Нет цены биржи на {name} в {priceLeague}."));

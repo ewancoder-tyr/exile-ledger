@@ -119,6 +119,7 @@ const T = dict({
     noBaseHistory: 'no price history for bases', compare: 'compare',
     priceHistory: 'Price history and detail',
     suspect: 'suspect',
+    patch: 'patch',
     nothing: 'nothing matches',
     showMore: (n: number) => `show more (${n} left)`,
     rulesTitle: 'Rares, magic and other non-unique drops',
@@ -151,6 +152,7 @@ const T = dict({
     noBaseHistory: 'для баз нет истории цен', compare: 'сравнить',
     priceHistory: 'История цен и подробности',
     suspect: 'подозрительно',
+    patch: 'патч',
     nothing: 'ничего не найдено',
     showMore: (n) => `показать ещё (осталось ${n})`,
     rulesTitle: 'Редкие, магические и другие неуникальные дропы',
@@ -312,6 +314,7 @@ const FOCUS_HIDES = new Set(['Vendor', 'Check']);
                       @else { {{ r.name }} }
                       @if (r.baseType && r.kind === 'unique') { <span class="muted"> {{ r.baseType }}</span> }
                       @if (r.suspect) { <span class="v check" [title]="r.suspect" appTerm="suspect">{{ t.suspect }}</span> }
+                      @if (r.caveat) { <span class="caveat-tag" appTerm="caveat" [title]="r.caveat">{{ t.patch }}</span> }
                     </td>
                     @if (vis().has('kind')) { <td><span class="kind">{{ kindLabel(r.kind) }}</span>&nbsp;<span class="muted">{{ r.group }}</span></td> }
                     @if (vis().has('price')) { <td class="num" [title]="r.liquidity ?? ''">{{ r.priceDiv | price }}</td> }

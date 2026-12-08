@@ -137,6 +137,15 @@ public sealed partial class PlayerApi
         var input = new DecideInput(from.Index, target.Index, divVsBasket, minSellDiv, exPerDiv, divineKey, storeKey, rules, storeName);
         var extra = assets.ToDictionary(x => x.a.Key);
         var decisions = Decide.Run(assets.Select(x => x.a), input);
+        // The patch note travels as its own field (the Hold and Today rows do the same); the reason stays clean because
+        // Find and Loot reuse it next to their own caveat banners.
+        var itemCaveats = caveats.Where(c => c.ItemId is not null).ToLookup(c => c.ItemId!.Value);
+        var uniqueCaveats = caveats.Where(c => c.UniqueName is not null).ToLookup(c => c.UniqueName!.ToLowerInvariant());
+        string? PatchNote(Asset a)
+        {
+            var cs = a.ItemId is { } cid ? itemCaveats[cid] : a.Kind == AssetKind.Unique ? uniqueCaveats[a.Name.ToLowerInvariant()] : [];
+            return cs.Any() ? string.Join(" ", cs.Select(Caveats.Text)) : null;
+        }
         var rows = decisions.Select(d =>
         {
             var x = extra[d.Asset.Key];
@@ -149,7 +158,7 @@ public sealed partial class PlayerApi
                 d.SellPhase is { } sp ? Lifecycle.Phases[sp].Label : null, d.Asset.Liquid, x.liquidity, qty, qty * d.Asset.PriceDiv,
                 d.Asset.Suspect, x.icon, x.uniqueKey,
                 F(d.Outlook?.Expected), F(d.Outlook?.Net), F(d.Outlook?.WorstNet), d.Outlook?.Confidence,
-                d.Asset.ItemId is { } vid && store?.Live.TryGetValue(vid, out var lr) == true ? lr.Vol24hDiv : null);
+                d.Asset.ItemId is { } vid && store?.Live.TryGetValue(vid, out var lr) == true ? lr.Vol24hDiv : null, PatchNote(d.Asset));
         }).ToList();
         var counts = rows.GroupBy(r => (r.Decision, r.Label)).Select(g => new DecideCountDto(g.Key.Decision, g.Key.Label, g.Count())).ToList();
         var span = $"{from.Label} → {target.Label}" + (horizon is null ? "" : Loc.T($" (your horizon: {horizon.Label})", $" (ваш горизонт: {horizon.Label})"));

@@ -6,7 +6,7 @@
   },
   "servers": [
     {
-      "url": "http://127.0.0.1:32943/"
+      "url": "http://127.0.0.1:37445/"
     }
   ],
   "paths": {
@@ -2858,6 +2858,12 @@
               "number"
             ],
             "format": "double"
+          },
+          "caveat": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

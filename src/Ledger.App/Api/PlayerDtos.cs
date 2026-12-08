@@ -226,7 +226,7 @@ public sealed record DecideRowDto(
     string Key, string Kind, int? ItemId, string Name, string? BaseType, string Group, double? PriceDiv, double? PriceEx,
     string Decision, string Label, string Reason, double? MoveDiv, double? LoDiv, double? HiDiv, int? N, double? Agree, double? VsBasket,
     string? SellAt, bool Liquid, string? Liquidity, double? Held, double? HeldValueDiv, string? Suspect, string? Icon, string? UniqueKey,
-    double? Expected, double? Net, double? WorstNet, string? Confidence, double? Vol24hDiv);
+    double? Expected, double? Net, double? WorstNet, string? Confidence, double? Vol24hDiv, string? Caveat = null);
 
 public sealed record DecideCountDto(string Decision, string Label, int Count);
 

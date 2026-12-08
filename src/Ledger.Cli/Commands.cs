@@ -24,7 +24,7 @@ public sealed partial class Commands(IServiceProvider sp, TextWriter @out)
           backtest                predict each past league from the others and score it (currency, uniques, hold picks)
           snapshot <label>        freeze priors, poe.ninja history and advice log to data/snapshots/<date>-<label> (gzipped CSV)
           caveat                  list patch-note caveats
-          caveat add <item|"unique:Name"> <stale|nerf|buff|rework|new|removed> "<note>" [--source "<patch line>"] [--url U] [--patch 1.0.0]
+          caveat add <item|"unique:Name"> <stale|nerf|buff|rework|new|removed|market> "<note>" [--ru "<Russian note>"] [--source "<patch line>"] [--url U] [--patch 1.0.0]
           caveat off|on <id>      retire or restore a caveat
           scout [--max N]         past-league unique prices from poe2scout (supplementary; ~2,000 requests the first time, 1 per 2 s)
           filters [--force]       download NeverSink's PoE2 filter (all strictness levels) as the loot-filter base
@@ -151,14 +151,14 @@ public sealed partial class Commands(IServiceProvider sp, TextWriter @out)
         var items = (await sp.GetRequiredService<MarketRepository>().ItemsAsync(ct)).Select(i => (i.Id, i.DisplayName)).ToList();
         if (a.Count >= 4 && a[0] == "add")
         {
-            if (!Enum.TryParse<Ledger.Core.Analytics.CaveatEffect>(a[2], ignoreCase: true, out var effect)) { @out.WriteLine("effect must be stale, nerf, buff, rework, new or removed"); return 2; }
+            if (!Enum.TryParse<Ledger.Core.Analytics.CaveatEffect>(a[2], ignoreCase: true, out var effect)) { @out.WriteLine("effect must be stale, nerf, buff, rework, new, removed or market"); return 2; }
             int? itemId = null;
             string? unique = null;
             if (a[1].StartsWith("unique:", StringComparison.OrdinalIgnoreCase)) unique = a[1][7..].Trim();
             else if (int.TryParse(a[1], out var id)) itemId = id;
             else if (HoldingsParser.Match(a[1], items) is { } m) itemId = m.Id;
             else { @out.WriteLine($"no exchange item matches '{a[1]}' (use unique:Name for uniques)"); return 1; }
-            var cid = await repo.AddAsync(itemId, unique, effect, a[3], o.Get("source"), o.Get("url"), o.Get("patch"), ct);
+            var cid = await repo.AddAsync(itemId, unique, effect, a[3], o.Get("source"), o.Get("url"), o.Get("patch"), o.Get("ru"), ct);
             @out.WriteLine($"caveat {cid} added");
             return 0;
         }
@@ -167,7 +167,7 @@ public sealed partial class Commands(IServiceProvider sp, TextWriter @out)
             @out.WriteLine(await repo.SetActiveAsync(cId, a[0] == "on", ct) ? "done" : "no such caveat");
             return 0;
         }
-        if (a.Count > 0) { @out.WriteLine("usage: caveat [add <item> <effect> \"<note>\" [--source ..] [--url ..] [--patch ..] | off <id> | on <id>]"); return 2; }
+        if (a.Count > 0) { @out.WriteLine("usage: caveat [add <item> <effect> \"<note>\" [--ru ..] [--source ..] [--url ..] [--patch ..] | off <id> | on <id>]"); return 2; }
         var names = items.ToDictionary(i => i.Id, i => i.DisplayName);
         foreach (var (c, active) in await repo.AllAsync(ct))
             @out.WriteLine($"  {c.Id,4} {(active ? "on " : "off")} {c.Effect,-8} {(c.ItemId is { } i ? names.GetValueOrDefault(i, $"#{i}") : "unique " + c.UniqueName)}: {c.Note}");

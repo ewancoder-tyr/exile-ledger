@@ -96,4 +96,22 @@ public class LocTests
             Assert.Equal("Vendor", Decide.Label(Decision.Vendor));
         }
     }
+
+    [Fact]
+    public void Patch_caveat_note_follows_the_language_and_market_keeps_history()
+    {
+        var c = new PatchCaveat(1, 7, null, CaveatEffect.Market, "Lower base drop chance.", null, null, "1.0.0", "Ниже базовый шанс выпадения.");
+        Assert.False(Caveats.DropsHistory(CaveatEffect.Market));
+        using (Loc.Use("en"))
+        {
+            Assert.Equal("Lower base drop chance.", c.LocalNote);
+            Assert.Equal("Patch 1.0.0 (market): Lower base drop chance.", Caveats.Text(c));
+        }
+        using (Loc.Use("ru"))
+        {
+            Assert.Equal("Ниже базовый шанс выпадения.", c.LocalNote);
+            Assert.Equal("Патч 1.0.0 (спрос или предложение): Ниже базовый шанс выпадения.", Caveats.Text(c));
+            Assert.Equal("Only English.", (c with { Note = "Only English.", NoteRu = null }).LocalNote);
+        }
+    }
 }

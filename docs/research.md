@@ -145,3 +145,10 @@ In order. Items 1–3 are wanted before launch; the rest follow.
 - 2026-12-04: **Data freshness**: poe.ninja recalculates PoE2 unique prices about once a day (one change in 29 hourly
   snapshots). poe2scout is now synced daily and incrementally; every source's runs are recorded in `sync_state` and shown
   on the Data health page (`data-sources.md` §3a).
+- 2026-12-08: 1.0.0 patch notes read (https://pathofexile2.com/community/post/683, revision of 12-08).
+  Resolved: league variants (Standard/Hardcore/SSF Conquerors of Wraeclast, EA leagues closed to
+  new characters). Still open: the CX unlock act, since the notes say nothing about the CX, fees or
+  currency drop rates. The "item-rarity changes" rumour shows up only as a castle-capture bonus.
+  331 patch caveats entered as migration `0017` (new `market` effect for supply or demand changes,
+  Russian notes); market-level effects summarised in `domain.md` "What 1.0.0 changed". Baselines:
+  `data/snapshots/2026-12-08-pre-1.0.0-notes` and `…-post-1.0.0-notes`.

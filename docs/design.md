@@ -197,7 +197,7 @@ IDs when implementing. For launch week, events are entered by hand.
 - [ ] Research reports 1–3 (`research.md`) — after the backfill completes.
 - [x] Dashboard step 1: overview (Div:Ex vs envelope, movers) and item page.
 - [ ] Back up `data/raw` off the machine.
-- [ ] 1.0 patch notes: update `domain.md`, enter events, write the economic impact note.
+- [x] 1.0 patch notes: `domain.md` updated, 331 item caveats entered (migration 0017), impact summary in `domain.md` (2026-12-08).
 
 **Phase 1 — launch week**
 - [x] Hourly tail with automatic discovery of new leagues; ninja polling (host workers,

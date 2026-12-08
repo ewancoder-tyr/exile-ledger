@@ -276,7 +276,7 @@ public sealed partial class PlayerApi(Db db, Queries queries, PlayerRepository p
         var names = await ItemNamesAsync(ct);
         return (await caveatRepo.ActiveAsync(ct)).Select(c => new CaveatDto(c.Id, c.ItemId,
             c.ItemId is { } id && names.TryGetValue(id, out var n) ? n.Name : null, c.UniqueName,
-            c.Effect.ToString().ToLowerInvariant(), c.Note, c.Source, c.Url, c.Patch, !Caveats.DropsHistory(c.Effect))).ToList();
+            c.Effect.ToString().ToLowerInvariant(), c.LocalNote, c.Source, c.Url, c.Patch, !Caveats.DropsHistory(c.Effect))).ToList();
     }
 
     // ---- Where to keep wealth: Divine, Exalted, Chaos and everything else on one footing ----

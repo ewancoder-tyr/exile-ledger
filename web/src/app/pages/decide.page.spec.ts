@@ -9,14 +9,15 @@ function r(key: string, name: string, decision: string, label: string, over: Par
   return { key, kind: 'currency', itemId: null, name, baseType: null, group: 'Currency', priceDiv: 1, priceEx: 100, decision, label,
     reason: `${name} reason`, moveDiv: null, loDiv: null, hiDiv: null, n: null, agree: null, vsBasket: null, sellAt: null, liquid: true,
     liquidity: null, held: null, heldValueDiv: null, suspect: null, icon: null, uniqueKey: null,
-    expected: 0.2, net: 0.1, worstNet: 0.05, confidence: 'medium', vol24hDiv: null, ...over };
+    expected: 0.2, net: 0.1, worstNet: 0.05, confidence: 'medium', vol24hDiv: null, caveat: null, ...over };
 }
 
 const rows = [
   r('c:9', 'Divine Orb', 'Store', 'Store of value', { itemId: 9, vsBasket: 0.26 }),
   r('c:6', 'Exalted Orb', 'SellNow', 'Sell now', { itemId: 6, priceDiv: 0.012, moveDiv: -0.61, n: 5, vsBasket: -0.51, held: 300, heldValueDiv: 3.6 }),
   r('c:2', 'Chaos Orb', 'SellLater', 'Hold, sell later', { itemId: 2, sellAt: 'day 7–14' }),
-  r('u:Headhunter|Heavy Belt', 'Headhunter', 'Buy', 'Buy / invest', { kind: 'unique', baseType: 'Heavy Belt', priceDiv: 31.7, vsBasket: 1.2 }),
+  r('u:Headhunter|Heavy Belt', 'Headhunter', 'Buy', 'Buy / invest', { kind: 'unique', baseType: 'Heavy Belt', priceDiv: 31.7, vsBasket: 1.2,
+    caveat: 'Patch 1.0.0 (nerf): Nerfed in 1.0.' }),
   r('b:Heavy Belt|82', 'Heavy Belt', 'Check', 'Check by hand', { kind: 'base', priceDiv: null, expected: null }),
 ];
 const dto: DecideDto = {
@@ -72,6 +73,14 @@ describe('DecidePage', () => {
     expect(n.at(-1)).toContain('Heavy Belt');
     expect(el.textContent).toContain('Exalted Orb reason');
     expect(el.textContent).toContain('+levels to skills');
+  });
+
+  it('tags a row a patch changed, with the note on hover', async () => {
+    const { el } = await render();
+    const tags = Array.from(el.querySelectorAll<HTMLElement>('td.name .caveat-tag'));
+    expect(tags.length).toBe(1);
+    expect(tags[0].title).toBe('Patch 1.0.0 (nerf): Nerfed in 1.0.');
+    expect(tags[0].closest('td')?.textContent).toContain('Headhunter');
   });
 
   it('filters by verdict, kind and holdings', async () => {

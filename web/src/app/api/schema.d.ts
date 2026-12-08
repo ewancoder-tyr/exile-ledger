@@ -2406,6 +2406,7 @@ export interface components {
             confidence: null | string;
             /** Format: double */
             vol24hDiv: null | number;
+            caveat?: null | string;
         };
         DecideThresholdsDto: {
             /** Format: double */

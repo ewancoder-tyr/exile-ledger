@@ -121,6 +121,9 @@ public sealed partial class Commands(IServiceProvider sp, TextWriter @out)
     {
         var (bases, items) = await sp.GetRequiredService<Ledger.Ingest.GameData.GameDataSync>().SyncAsync(o.Has("force"), ct);
         @out.WriteLine($"game data: {(bases > 0 ? $"loaded {bases} base items, " : "")}applied to {items} items");
+        var ladders = await sp.GetRequiredService<Ledger.Ingest.GameData.ModTierSync>().SyncAsync(o.Has("force"), ct);
+        var data = sp.GetRequiredService<Ledger.Ingest.GameData.ModTierStore>().Current;
+        @out.WriteLine($"modifier tiers: {(ladders > 0 ? "rebuilt, " : "")}{data.Bases.Count} bases, {data.Ladders.Count} ladders");
         return 0;
     }
 

@@ -73,7 +73,7 @@ public sealed class CxTailWorker(CxIngestor ingestor, Deriver deriver, Ledger.Ap
 /// <summary>Hourly poe.ninja pull (exchange and unique snapshots, item names), plus game data and filter bases, which
 /// download at most once a day. poe.ninja keeps no history, so hours missed while down stay missing there; poe2scout
 /// fills those days (ScoutWorker).</summary>
-public sealed class NinjaWorker(NinjaNameMapper mapper, Ledger.Ingest.GameData.GameDataSync gameData, Ledger.Ingest.GameData.FilterBaseSync filters,
+public sealed class NinjaWorker(NinjaNameMapper mapper, Ledger.Ingest.GameData.GameDataSync gameData, Ledger.Ingest.GameData.ModTierSync modTiers, Ledger.Ingest.GameData.FilterBaseSync filters,
     SyncStateRepository sync, TimeProvider time, ILogger<NinjaWorker> log) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken ct)
@@ -84,6 +84,8 @@ public sealed class NinjaWorker(NinjaNameMapper mapper, Ledger.Ingest.GameData.G
             await Step("ninja", () => mapper.SyncAsync(2, ct), r => $"{r.mapped} names mapped, {r.unmapped} unmapped", ct);
             // Game data: downloaded at most once a day; applied every hour so new items get names and groups.
             await Step("gamedata", async () => { await gameData.SyncAsync(false, ct); return 0; }, _ => null, ct);
+            // Modifier tier ladders for the price check: at most once a day.
+            await Step("modtiers", () => modTiers.SyncAsync(false, ct), n => n > 0 ? $"{n} ladders" : null, ct);
             // Base loot filter: release checked at most once a day.
             await Step("filters", async () => { await filters.SyncAsync(false, ct); return 0; }, _ => null, ct);
             await Task.Delay(TimeSpan.FromHours(1), time, ct);

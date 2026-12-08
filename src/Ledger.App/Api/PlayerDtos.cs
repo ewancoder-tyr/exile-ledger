@@ -137,6 +137,14 @@ public sealed record LootFilterInfoDto(bool Custom, string? CustomName, string? 
 
 public sealed record FilterLevelDto(int Level, string Name, bool Available);
 
+/// <summary>The filter's highlight tiers with the bounds asked for: what each holds (count and the most valuable names).
+/// <paramref name="Defaults"/>: the character level's bounds for T1, T2, T3 in Div.</summary>
+public sealed record LootFilterPreviewDto(string League, string? PriceBasis, double ExPerDiv, double MinEx, int? CharacterLevel, IReadOnlyList<double> Defaults,
+    IReadOnlyList<LootFilterTierDto> Tiers);
+
+/// <summary>One highlight tier: its lower bound (0 = the sell threshold), whether it beams and sounds, and what lands in it.</summary>
+public sealed record LootFilterTierDto(string Name, double MinDiv, bool Loud, int Count, IReadOnlyList<string> Top);
+
 // ---- Where to keep wealth ----
 
 /// <summary>One place to keep wealth over the span, measured four ways (fractions; null when not measurable).</summary>
@@ -303,7 +311,11 @@ public sealed record LookupDossierDto(
     IReadOnlyList<LookupPointDto> Points, LootEntryDto? Loot, ItemDetailDto? Market, string? MarketLeague, UniqueRowDto? Unique, string? UniqueLeague,
     IReadOnlyList<UniqueRowDto> UniqueVariants, IReadOnlyList<DecideRowDto> Variants, IReadOnlyList<LookupMoveDto> Moves, string? MovesSource,
     CompareDto? Compare, StoreRowDto? Store, IReadOnlyList<CaveatDto> Caveats, IReadOnlyList<LootRuleDto> Rules, double? StackSize, double? StackValueDiv,
-    string? DivineKey, LookupAnswerDto Answer);
+    string? DivineKey, LookupAnswerDto Answer, IReadOnlyList<LookupRelatedDto> Related);
+
+/// <summary>An item that goes with the looked-up one (Exiled Exchange 2's related-items list): <paramref name="Direction"/> is
+/// leads-to (it unlocks or drops it), comes-from or with (same group). <paramref name="Key"/> opens it when the app knows it.</summary>
+public sealed record LookupRelatedDto(string Direction, string Kind, string Name, string? BaseType, string? Key, double? PriceDiv, string? Decision, string? Label);
 
 /// <summary>One point of the answer's timeline: now, then each later league phase, with the price past leagues' median move
 /// projects (a prior, not a forecast).</summary>
@@ -326,3 +338,7 @@ public sealed record LookupConvertDto(string Key, int ItemId, string Name, strin
 /// <param name="ConvertNote">What the convert list means, or why it is empty.</param>
 public sealed record LookupAnswerDto(string Action, string Headline, string Why, string Where, string WhereText, string? SellPhase,
     IReadOnlyList<LookupStepDto> Timeline, string? TimelineNote, IReadOnlyList<LookupConvertDto> Convert, string? ConvertNote);
+
+/// <summary>Stash-search strings (each ≤ 250 characters, quoted) that highlight <paramref name="Count"/> items; paste one at a
+/// time into the stash search box. <paramref name="AlsoMatches"/>: other items whose name contains a fragment.</summary>
+public sealed record StashSearchDto(IReadOnlyList<string> Strings, int Count, IReadOnlyList<string> Names, IReadOnlyList<string> AlsoMatches);

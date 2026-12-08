@@ -12,21 +12,48 @@ public class PricingTests
     public void Anchor_rates_come_from_direct_pairs()
     {
         var r = Pricer.Rates([Obs(1, 2, 10, 4000), Obs(3, 2, 100, 3000)], A, AnchorRates.Unknown);
-        Assert.Equal(400, r.DivEx);
-        Assert.Equal(30, r.ChaosEx);
-        Assert.Equal(400.0 / 30, r.ChaosDiv!.Value, 9);
+        Assert.Equal(400, r.DivEx!.Value, 6);
+        Assert.Equal(30, r.ChaosEx!.Value, 6);
+        Assert.Equal(400.0 / 30, r.ChaosDiv!.Value, 6);
     }
 
     [Fact]
     public void Missing_div_ex_is_derived_through_chaos_then_carried_forward()
     {
         var viaChaos = Pricer.Rates([Obs(1, 3, 10, 130), Obs(3, 2, 100, 3000)], A, AnchorRates.Unknown);
-        Assert.Equal(13 * 30, viaChaos.DivEx);
-        Assert.False(viaChaos.DivExObserved);
+        Assert.Equal(13 * 30, viaChaos.DivEx!.Value, 6);
 
         var carried = Pricer.Rates([], A, viaChaos);
-        Assert.Equal(viaChaos.DivEx, carried.DivEx);
-        Assert.Equal(viaChaos.ChaosEx, carried.ChaosEx);
+        Assert.Equal(viaChaos.DivEx!.Value, carried.DivEx!.Value, 6);
+        Assert.Equal(viaChaos.ChaosEx!.Value, carried.ChaosEx!.Value, 6);
+        Assert.False(carried.DivExObserved);
+    }
+
+    [Fact]
+    public void The_liquid_side_of_the_triangle_sets_the_anchor_rates()
+    {
+        // Standard, 2026-12-08 17:00: 82 Div sold for Ex at a wild 2457 average, 6,671 Div for Chaos at 5.8,
+        // and Chaos|Ex at ~205 (poe.ninja: 1206 Ex and 6.3 Chaos per Div).
+        var r = Pricer.Rates([Obs(1, 2, 82, 201439), Obs(1, 3, 6671, 38725), Obs(3, 2, 40000, 8_200_000)], A, AnchorRates.Unknown);
+        Assert.InRange(r.DivEx!.Value, 1150, 1300);
+        Assert.InRange(r.ChaosDiv!.Value, 5.7, 6.0);
+    }
+
+    [Fact]
+    public void One_pair_plus_the_previous_hour_gives_both_rates()
+    {
+        var prev = new AnchorRates(400, 30, true, true);
+        var r = Pricer.Rates([Obs(1, 2, 100, 44000)], A, prev);
+        Assert.InRange(r.DivEx!.Value, 425, 440); // 100 Div traded against a 25-Div prior: mostly this hour
+        Assert.Equal(30, r.ChaosEx!.Value, 6);
+    }
+
+    [Fact]
+    public void A_ghost_market_cannot_jerk_the_rate()
+    {
+        // Permanent Hardcore: 3 Div sold at 100 Ex when the rate was ~500.
+        var r = Pricer.Rates([Obs(1, 2, 3, 300)], A, new AnchorRates(500, 50, true, true));
+        Assert.InRange(r.DivEx!.Value, 420, 500);
     }
 
     [Fact]
@@ -59,7 +86,7 @@ public class PricingTests
         var obs = new[] { Obs(1, 2, 10, 4000), Obs(3, 2, 100, 3000), Obs(10, 2, 0, 0), Obs(11, 12, 5, 5) };
         var prices = Pricer.PriceHour(obs, A, AnchorRates.Unknown).Prices;
         Assert.DoesNotContain(prices, p => p.Item is 10 or 11 or 12);
-        Assert.Contains(prices, p => p.Item == 1 && p.PriceEx == 400);
+        Assert.Contains(prices, p => p.Item == 1 && Math.Abs(p.PriceEx - 400) < 1e-6);
     }
 }
 

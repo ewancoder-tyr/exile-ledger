@@ -1197,6 +1197,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/stashsearch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    verdict?: string;
+                    held?: boolean;
+                    kind?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StashSearchDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/compare": {
         parameters: {
             query?: never;
@@ -1676,6 +1715,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/lootfilter/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    minEx?: number;
+                    t1?: number;
+                    t2?: number;
+                    t3?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LootFilterPreviewDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/lootfilter": {
         parameters: {
             query?: never;
@@ -1688,6 +1767,9 @@ export interface paths {
                 query?: {
                     minEx?: number;
                     strictness?: number;
+                    t1?: number;
+                    t2?: number;
+                    t3?: number;
                 };
                 header?: never;
                 path?: never;
@@ -1728,6 +1810,9 @@ export interface paths {
                 query?: {
                     minEx?: number;
                     strictness?: number;
+                    t1?: number;
+                    t2?: number;
+                    t3?: number;
                 };
                 header?: never;
                 path?: never;
@@ -2777,6 +2862,7 @@ export interface components {
             stackValueDiv: null | number;
             divineKey: null | string;
             answer: components["schemas"]["LookupAnswerDto"];
+            related: components["schemas"]["LookupRelatedDto"][];
         };
         LookupDto: {
             query: string;
@@ -2836,6 +2922,17 @@ export interface components {
             topic: string;
             text: string;
             tone: string;
+        };
+        LookupRelatedDto: {
+            direction: string;
+            kind: string;
+            name: string;
+            baseType: null | string;
+            key: null | string;
+            /** Format: double */
+            priceDiv: null | number;
+            decision: null | string;
+            label: null | string;
         };
         LookupStepDto: {
             /** Format: int32 */
@@ -2917,6 +3014,27 @@ export interface components {
             /** Format: int32 */
             characterLevel: null | number;
             levels: components["schemas"]["FilterLevelDto"][];
+        };
+        LootFilterPreviewDto: {
+            league: string;
+            priceBasis: null | string;
+            /** Format: double */
+            exPerDiv: number;
+            /** Format: double */
+            minEx: number;
+            /** Format: int32 */
+            characterLevel: null | number;
+            defaults: number[];
+            tiers: components["schemas"]["LootFilterTierDto"][];
+        };
+        LootFilterTierDto: {
+            name: string;
+            /** Format: double */
+            minDiv: number;
+            loud: boolean;
+            /** Format: int32 */
+            count: number;
+            top: string[];
         };
         LootRuleDto: {
             appliesTo: string;
@@ -3178,6 +3296,13 @@ export interface components {
             /** Format: int64 */
             lastSeenAt: number;
             current: boolean;
+        };
+        StashSearchDto: {
+            strings: string[];
+            /** Format: int32 */
+            count: number;
+            names: string[];
+            alsoMatches: string[];
         };
         StatPointDto: {
             /** Format: int64 */

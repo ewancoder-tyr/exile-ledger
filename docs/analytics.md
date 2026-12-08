@@ -192,7 +192,13 @@ my Divines?".
   strong → sell to players (price on the trade site), ≥ 2 → price-check, else NPC (or disenchant/salvage). Boots below 20%
   movement speed are vendored. Waystones: T15+ rare (or high quantity) sell, lower tiers are "use it" (run them).
   Tablets, jewels (3+ wanted modifiers) and unidentified rares have their own rules. A base name typed into Find
-  (`game_base`) gets the same reading without modifiers. Thresholds are rules of thumb: VERIFY against the 1.0 tiers.
+  (`game_base`) gets the same reading without modifiers. Since 2026-12-08 each explicit modifier is read against its
+  base's tier ladder (`ModTiers`, game data): strong = one of the two best tiers, good = the top third; the fixed
+  numbers are only the fallback when the base is unknown. The answer lists every good tier ("T1/10 +190 to maximum Life").
+- **Ported from the overlay tools** (2026-12-08, `docs/thirdparty-tools.md` §2): full-stack value and "trades ≈ N an
+  hour, mostly against X" in the price check and Find; related items on Find (fragment → boss drops, keys → uniques,
+  items used together); unidentified uniques list every unique on their base; per-tier price bounds for the generated
+  filter with a preview (`/api/lootfilter/preview`); stash-search text for a Decide list (`/api/stashsearch`).
 - **Looted currency on the Loot page** is grouped by its Decide verdict: convert now (usually falls), hold and convert
   around a phase (usually rises), sell whenever (no edge); cheap items with no call are in the collapsed list. The row
   note is the Decide reason, so Loot, Find and Decide say the same thing.

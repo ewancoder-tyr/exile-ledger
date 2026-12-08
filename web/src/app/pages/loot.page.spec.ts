@@ -60,7 +60,9 @@ describe('LootPage', () => {
         expected: 0.5, net: 1.9, worstNet: 0.9, confidence: 'high' } }), e('Shady', 900, 'sell', { suspect: 'only 1 listing' })],
       currency: [e('Divine Orb', 1, 'keep', { kind: 'currency', group: 'Currency' }), e('Mirror', 7400, 'sell', { kind: 'currency', group: 'Currency' })],
     });
-    const api = { profile: vi.fn().mockResolvedValue({ characterLevel: 30 }), loot, lootFilterUrl: () => '/api/lootfilter?minEx=10', lootFilterInfo: vi.fn().mockResolvedValue({ custom: false, customName: null, version: '0.10.4a', autoStrictness: 1, characterLevel: 30, levels: [{ level: 1, name: 'REGULAR', available: true }] }) };
+    const api = { profile: vi.fn().mockResolvedValue({ characterLevel: 30 }), loot, lootFilterUrl: () => '/api/lootfilter?minEx=10', lootFilterInfo: vi.fn().mockResolvedValue({ custom: false, customName: null, version: '0.10.4a', autoStrictness: 1, characterLevel: 30, levels: [{ level: 1, name: 'REGULAR', available: true }] }),
+      lootFilterPreview: vi.fn().mockResolvedValue({ league: 'L', priceBasis: null, exPerDiv: 400, minEx: 10, characterLevel: 30, defaults: [2, 0.5, 0.1],
+        tiers: [{ name: 'T1', minDiv: 2, loud: true, count: 1, top: ['Mirror of Kalandra'] }, { name: 'T4', minDiv: 0, loud: false, count: 3, top: ['Regal Orb'] }] }) };
     TestBed.configureTestingModule({ imports: [LootPage], providers: [provideRouter([]), { provide: ApiService, useValue: api }] });
     const f = TestBed.createComponent(LootPage);
     await f.whenStable();
@@ -74,5 +76,7 @@ describe('LootPage', () => {
     expect(text).not.toContain('Shady'); // suspect rows only in the collapsed section
     expect(text).toContain('+50%'); // the shared Expected, not the raw +200% median
     expect(text).not.toContain('+200%');
+    expect(text).toContain('Mirror of Kalandra'); // the filter's tier preview
+    expect(api.lootFilterPreview).toHaveBeenCalledWith(null, { t1: null, t2: null, t3: null }, expect.anything());
   });
 });

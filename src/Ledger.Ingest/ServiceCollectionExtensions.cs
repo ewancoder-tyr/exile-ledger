@@ -80,6 +80,8 @@ public static class ServiceCollectionExtensions
             })
             .AddStandardResilienceHandler(ConfigureResilience);
         services.AddSingleton<GameData.GameDataSync>();
+        services.AddSingleton<GameData.ModTierStore>();
+        services.AddSingleton<GameData.ModTierSync>();
         services.AddHttpClient(GameData.FilterBaseSync.HttpClientName, h =>
                 h.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent(ContactEmail(config))))
             .AddStandardResilienceHandler(ConfigureResilience);

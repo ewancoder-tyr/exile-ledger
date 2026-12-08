@@ -176,14 +176,14 @@ public static class LootFilter
     /// above the sell threshold but below the beam tier) is quiet: a coloured label, no sound. The cheapest beam tier
     /// uses a temporary beam (only while it drops), so it does not clutter the screen.
     /// </summary>
-    public static Tier[] TiersFor(int? characterLevel)
+    /// <param name="overrides">Hand-set lower bounds in Div for T1, T2 and T3 (Scalpel's economy-audit sliders); a null keeps
+    /// the level's default. Kept in order: a lower tier never starts above the one over it.</param>
+    public static Tier[] TiersFor(int? characterLevel, (double? T1, double? T2, double? T3) overrides = default)
     {
-        var (t1, t2, t3) = characterLevel switch
-        {
-            null or < 65 => (2.0, 0.5, 0.1),
-            < 80 => (5.0, 1.0, 0.2),
-            _ => (5.0, 1.0, 0.5),
-        };
+        var (t1, t2, t3) = DefaultBounds(characterLevel);
+        t1 = Valid(overrides.T1) ?? t1;
+        t2 = Math.Min(Valid(overrides.T2) ?? t2, t1);
+        t3 = Math.Min(Valid(overrides.T3) ?? t3, t2);
         return
         [
             new("T1", t1, 45, "255 0 0 255", "255 0 0 255", "255 255 255 255", 6, "Red", "0 Red Star"),
@@ -191,6 +191,42 @@ public static class LootFilter
             new("T3", t3, 40, "0 0 0 255", "255 200 0 255", "240 200 100 240", 2, "Yellow Temp", "2 Yellow Circle"),
             new("T4", 0, 36, "0 0 0 255", "0 0 0 255", "220 190 120 200", null, null, null),
         ];
+    }
+
+    /// <summary>The level's default lower bounds in Div for T1, T2 and T3.</summary>
+    public static (double T1, double T2, double T3) DefaultBounds(int? characterLevel) => characterLevel switch
+    {
+        null or < 65 => (2.0, 0.5, 0.1),
+        < 80 => (5.0, 1.0, 0.2),
+        _ => (5.0, 1.0, 0.5),
+    };
+
+    private static double? Valid(double? v) => v is { } x && double.IsFinite(x) && x > 0 ? x : null;
+
+    /// <summary>What lands in each tier: the sellable uniques (by base) and exchange items, most valuable first.</summary>
+    public static IReadOnlyList<(Tier Tier, int Count, IReadOnlyList<string> Top)> Preview(IReadOnlyList<LootEntry> entries, Tier[] tiers)
+    {
+        var (bases, currency) = Highlighted(entries);
+        var all = bases.Concat(currency).ToList();
+        var result = new List<(Tier, int, IReadOnlyList<string>)>();
+        for (var i = 0; i < tiers.Length; i++)
+        {
+            var upper = i == 0 ? double.MaxValue : tiers[i - 1].MinDiv;
+            var inTier = all.Where(x => x.value >= tiers[i].MinDiv && x.value < upper).OrderByDescending(x => x.value).ToList();
+            result.Add((tiers[i], inTier.Count, inTier.Take(6).Select(x => x.name).ToList()));
+        }
+        return result;
+    }
+
+    /// <summary>Unique bases (tiered by their most valuable uncorrupted unique) and exchange items the filter highlights.</summary>
+    private static (List<(string name, double value)> Bases, List<(string name, double value)> Currency) Highlighted(IReadOnlyList<LootEntry> entries)
+    {
+        var sell = entries.Where(e => e.Verdict is LootVerdict.SellToPlayers or LootVerdict.Keep && e.Suspect is null).ToList();
+        var uniqueBases = sell.Where(e => e.Item.Kind == LootKind.Unique && e.Item.BaseType is not null && !e.Item.Corrupted)
+            .GroupBy(e => e.Item.BaseType!).Select(g => (name: g.Key, value: g.Max(e => e.Item.ValueDiv))).ToList();
+        var currency = sell.Where(e => e.Item.Kind == LootKind.Currency)
+            .GroupBy(e => e.Item.Name).Select(g => (name: g.Key, value: g.Max(e => e.Item.ValueDiv))).ToList();
+        return (uniqueBases, currency);
     }
 
     /// <summary>Base-filter strictness (NeverSink's 0 soft … 6 uber-plus) for a character level: regular through the
@@ -204,9 +240,9 @@ public static class LootFilter
 
     /// <param name="characterLevel">Sets the tiers (<see cref="TiersFor"/>); the entries themselves are never level-filtered.</param>
     public static string Generate(IReadOnlyList<LootEntry> entries, PlayerProfile profile, string league, DateTime generatedUtc, string? baseFilter,
-        string? priceBasis = null, int? characterLevel = null)
+        string? priceBasis = null, int? characterLevel = null, (double? T1, double? T2, double? T3) tierOverrides = default)
     {
-        var tiers = TiersFor(characterLevel);
+        var tiers = TiersFor(characterLevel, tierOverrides);
         var sb = new StringBuilder();
         sb.AppendLine(Loc.T($"# exile-ledger value layer — generated {generatedUtc:yyyy-MM-dd HH:mm} UTC for {league}",
             $"# exile-ledger: слой ценности — создан {generatedUtc:yyyy-MM-dd HH:mm} UTC для {league}"));
@@ -219,14 +255,10 @@ public static class LootFilter
             "# Только советы. This product isn't affiliated with or endorsed by Grinding Gear Games in any way. (Этот продукт никак не связан с Grinding Gear Games и не одобрен ею.)"));
         sb.AppendLine();
 
-        var sell = entries.Where(e => e.Verdict is LootVerdict.SellToPlayers or LootVerdict.Keep && e.Suspect is null).ToList();
         // Uniques are matched by base type (filters cannot see a unique's name): a base is tiered by its most
         // valuable unique, so a cheap unique on the same base also lights up. That is the usual trade-off. Corrupted
         // variants do not count: what drops is uncorrupted, and a corrupted price would light up the whole base.
-        var uniqueBases = sell.Where(e => e.Item.Kind == LootKind.Unique && e.Item.BaseType is not null && !e.Item.Corrupted)
-            .GroupBy(e => e.Item.BaseType!).Select(g => (name: g.Key, value: g.Max(e => e.Item.ValueDiv))).ToList();
-        var currency = sell.Where(e => e.Item.Kind == LootKind.Currency)
-            .GroupBy(e => e.Item.Name).Select(g => (name: g.Key, value: g.Max(e => e.Item.ValueDiv))).ToList();
+        var (uniqueBases, currency) = Highlighted(entries);
 
         Blocks(sb, tiers, Loc.T("Uniques", "Уникальные"), "Rarity Unique", uniqueBases);
         Blocks(sb, tiers, Loc.T("Currency and other exchange items", "Валюта и другие предметы биржи"), null, currency);

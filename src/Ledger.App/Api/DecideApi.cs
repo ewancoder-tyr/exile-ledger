@@ -56,6 +56,33 @@ public sealed partial class PlayerApi
 
     private sealed record DecideResult(DecideDto Dto, IReadOnlyList<AssetDecision> Decisions, Ctx Ctx, StoreCore? Store);
 
+    /// <summary>Stash-search text for the rows with one verdict (all when null), optionally only what the user holds and one
+    /// kind (currency, unique, base). Fragments avoid every other name the app knows.</summary>
+    public async Task<StashSearchDto> StashSearchAsync(int? user, string? verdict, bool held, string? kind, CancellationToken ct)
+    {
+        var rows = (await DecideCoreAsync(user, ct)).Dto.Rows;
+        var targets = rows.Where(r => (verdict is not { Length: > 0 } || string.Equals(r.Decision, verdict, StringComparison.OrdinalIgnoreCase))
+                                      && (!held || r.Held is > 0)
+                                      && (kind is not { Length: > 0 } || string.Equals(r.Kind, kind, StringComparison.OrdinalIgnoreCase))
+                                      && r.Kind is "currency" or "unique")
+            .Select(r => r.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (targets.Count == 0) return new([], 0, [], []);
+        // The stash search also matches modifier and property lines, so fragments must avoid those too.
+        var known = rows.Where(r => r.Kind is "currency" or "unique").Select(r => r.Name)
+            .Concat(await KnownBaseNamesAsync(ct))
+            .Concat(modTiers.Current.Ladders.Select(l => l.Shape.Replace("#", " ")))
+            .Concat(StashSearch.CommonText);
+        var r = StashSearch.Build(targets, known);
+        return new(r.Strings, r.Covered.Count, targets.Order(StringComparer.Ordinal).ToList(), r.AlsoMatches.Take(20).ToList());
+    }
+
+    /// <summary>Every base item name in the game data (so a fragment does not light up gear bases).</summary>
+    private async Task<IReadOnlyList<string>> KnownBaseNamesAsync(CancellationToken ct)
+    {
+        await using var c = await db.OpenAsync(ct);
+        return (await Dapper.SqlMapper.QueryAsync<string>(c, new Dapper.CommandDefinition("SELECT DISTINCT name FROM game_base", cancellationToken: ct))).ToList();
+    }
+
     private async Task<DecideResult> DecideCoreAsync(int? user, CancellationToken ct)
     {
         var ctx = await ContextAsync(user, ct);

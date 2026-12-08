@@ -10,6 +10,10 @@
     <PackageReference Include="OpenTelemetry.Instrumentation.Runtime" Version="1.21.0" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Related items (fragment → what it unlocks, keys → drops, items used together), from Exiled Exchange 2 (MIT). -->
+    <EmbeddedResource Include="Data\related-items.json" LogicalName="related-items.json" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\Ledger.Core\Ledger.Core.csproj" />
     <ProjectReference Include="..\Ledger.Data\Ledger.Data.csproj" />
     <ProjectReference Include="..\Ledger.Ingest\Ledger.Ingest.csproj" />

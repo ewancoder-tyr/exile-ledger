@@ -152,3 +152,12 @@ In order. Items 1–3 are wanted before launch; the rest follow.
   331 patch caveats entered as migration `0017` (new `market` effect for supply or demand changes,
   Russian notes); market-level effects summarised in `domain.md` "What 1.0.0 changed". Baselines:
   `data/snapshots/2026-12-08-pre-1.0.0-notes` and `…-post-1.0.0-notes`.
+- 2026-12-08 — cross-checked against Exiled Exchange 2 and Scalpel (`docs/thirdparty-tools.md`). Both price
+  from poe.ninja, which takes each item from its highest-volume pair. Our anchor rates took the direct Div|Ex and
+  Chaos|Ex VWAPs however thin, so Chaos:Div was off poe.ninja by a median 11 % (Forbidden Rites) and 32 % (Runes of
+  Aldur), and Standard's Div:Ex by 17 %. `Pricer.Rates` now fits the three anchor pairs by traded value (weighted
+  least squares on log rates) with the previous hour as a 25-Div prior; after `derive --full` the gaps are 2–3 %
+  (Chaos:Div) and 3–5 % (Div:Ex) in the challenge leagues, 5 % and 10 % in Standard. Softcore lifecycle priors moved
+  a median 0.6 % (0.7 % of item/phase moves changed direction class, mostly Chaos). Baselines:
+  `data/snapshots/2026-12-08-pre-anchor-fix` and `…-post-anchor-fix`. Drop-check thresholds that could not roll
+  (crit chance ≥ 45 %, one rarity line ≥ 20 %) replaced by modifier tiers from the game data.

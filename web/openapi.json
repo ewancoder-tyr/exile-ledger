@@ -6,7 +6,7 @@
   },
   "servers": [
     {
-      "url": "http://127.0.0.1:37445/"
+      "url": "http://127.0.0.1:42409/"
     }
   ],
   "paths": {
@@ -957,6 +957,48 @@
         }
       }
     },
+    "/api/stashsearch": {
+      "get": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "parameters": [
+          {
+            "name": "verdict",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "held",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StashSearchDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/compare": {
       "get": {
         "tags": [
@@ -1307,6 +1349,59 @@
         }
       }
     },
+    "/api/lootfilter/preview": {
+      "get": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "parameters": [
+          {
+            "name": "minEx",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "t1",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "t2",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "t3",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LootFilterPreviewDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/lootfilter": {
       "get": {
         "tags": [
@@ -1327,6 +1422,30 @@
             "schema": {
               "type": "integer",
               "format": "int32"
+            }
+          },
+          {
+            "name": "t1",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "t2",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "t3",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "format": "double"
             }
           }
         ],
@@ -1364,6 +1483,30 @@
             "schema": {
               "type": "integer",
               "format": "int32"
+            }
+          },
+          {
+            "name": "t1",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "t2",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "t3",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "format": "double"
             }
           }
         ],
@@ -4141,7 +4284,8 @@
           "stackSize",
           "stackValueDiv",
           "divineKey",
-          "answer"
+          "answer",
+          "related"
         ],
         "type": "object",
         "properties": {
@@ -4304,6 +4448,12 @@
           },
           "answer": {
             "$ref": "#/components/schemas/LookupAnswerDto"
+          },
+          "related": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LookupRelatedDto"
+            }
           }
         }
       },
@@ -4558,6 +4708,61 @@
           },
           "tone": {
             "type": "string"
+          }
+        }
+      },
+      "LookupRelatedDto": {
+        "required": [
+          "direction",
+          "kind",
+          "name",
+          "baseType",
+          "key",
+          "priceDiv",
+          "decision",
+          "label"
+        ],
+        "type": "object",
+        "properties": {
+          "direction": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "baseType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "key": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "priceDiv": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "decision": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "label": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -4884,6 +5089,89 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/FilterLevelDto"
+            }
+          }
+        }
+      },
+      "LootFilterPreviewDto": {
+        "required": [
+          "league",
+          "priceBasis",
+          "exPerDiv",
+          "minEx",
+          "characterLevel",
+          "defaults",
+          "tiers"
+        ],
+        "type": "object",
+        "properties": {
+          "league": {
+            "type": "string"
+          },
+          "priceBasis": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "exPerDiv": {
+            "type": "number",
+            "format": "double"
+          },
+          "minEx": {
+            "type": "number",
+            "format": "double"
+          },
+          "characterLevel": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "defaults": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "tiers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LootFilterTierDto"
+            }
+          }
+        }
+      },
+      "LootFilterTierDto": {
+        "required": [
+          "name",
+          "minDiv",
+          "loud",
+          "count",
+          "top"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "minDiv": {
+            "type": "number",
+            "format": "double"
+          },
+          "loud": {
+            "type": "boolean"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "top": {
+            "type": "array",
+            "items": {
+              "type": "string"
             }
           }
         }
@@ -5798,6 +6086,39 @@
           },
           "current": {
             "type": "boolean"
+          }
+        }
+      },
+      "StashSearchDto": {
+        "required": [
+          "strings",
+          "count",
+          "names",
+          "alsoMatches"
+        ],
+        "type": "object",
+        "properties": {
+          "strings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "alsoMatches": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },

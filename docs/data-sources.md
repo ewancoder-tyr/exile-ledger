@@ -73,6 +73,11 @@ All eight keys were present on every market in the sampled hours.
   else; between two non-anchor items the ordinally smaller path is the quote. So Div|Ex is
   "Divine in Ex", Div|Chaos is "Divine in Chaos", Chaos|Ex is "Chaos in Ex". `lo_*`/`hi_*` are
   re-ordered by quote-per-item price, never trusted from the API's naming.
+- **Anchor rates** (`Pricer.Rates`, 2026-12-08): Div:Ex and Chaos:Ex come from all three anchor pairs (Div|Ex,
+  Chaos|Ex, Div|Chaos), weighted by the Divines each traded, as a least-squares fit on log rates, plus the previous
+  hour's rates at a weight of 25 Div. The direct pair alone was often the thin side of the triangle (Standard: 83 % of
+  hours; Forbidden Rites: 97 %) and one stray fill moved the rate 2× (docs/thirdparty-tools.md §1a). Permanent
+  Hardcore stays unreliable: a few Divines an hour at 100 or 1000 Ex; poe.ninja's number there is no better.
 - Most markets quote against Exalted, Divine or Chaos, but about 5% of rows in the main
   league pair two other items. Pricing must walk a graph, not assume a fixed quote.
 - One stream carries **all leagues**, including **private leagues** (names ending in
@@ -176,6 +181,13 @@ it had been running. Each run is recorded in `sync_state`; `/api/health/data` an
 
 The advice log records what the app advised each hour; hours the app was down have no record (that is the honest
 live track record; the backtest covers the past).
+
+- **Modifier tiers** (`ModTierSync`, 2026-12-08): `mods.json` and `mods_by_base.json` from the same repoe-fork export,
+  downloaded at most daily with `base_items.json`, reduced to one ladder per modifier line and base tag set
+  (`<DataDir>/gamedata/<date>/mod_tiers.json.zst`, ~25 KB; 1,793 bases, 879 ladders). Pasted items' explicit modifiers
+  are read against it (T1 = best). Copy of 2026-12-08 in `tests/fixtures/gamedata/`.
+- **Related items**: Exiled Exchange 2's `item-drop.json` (MIT), vendored as `src/Ledger.App/Data/related-items.json`
+  with its licence. Refresh by hand from upstream after 1.0 (new bosses, keys and league items).
 
 ## 4. Item metadata mapping
 

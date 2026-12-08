@@ -154,6 +154,10 @@ const T = dict({
     notDownloaded: '(not downloaded yet)',
     auto: (l: string) => `auto: ${l}`,
     highlightFrom: 'highlight from',
+    tiersTitle: 'Highlight tiers',
+    tiersNote: 'Lower bound of each tier in Divines; empty = your level\'s default. See what lands in each tier before downloading (like Scalpel\'s economy audit). Saved in this browser.',
+    tierName: { T1: 'T1 red, beam', T2: 'T2 orange, beam', T3: 'T3 yellow, short beam', T4: 'T4 quiet label' } as Record<string, string>,
+    fromSell: 'from your sell bar', items: (n: number) => `${n} item${n === 1 ? '' : 's'}`, resetTiers: 'Reset to level defaults',
     download: 'Download filter',
     install: 'Install to game folder',
     filterP1: 'The generated file puts value highlights in front of NeverSink\'s filter, the most used PoE2 filter, downloaded daily from its GitHub releases. Auto strictness follows your character level: regular in the campaign, semi-strict from 65, strict from 80. A custom ',
@@ -222,6 +226,10 @@ const T = dict({
     notDownloaded: '(ещё не загружен)',
     auto: (l) => `авто: ${l}`,
     highlightFrom: 'подсвечивать от',
+    tiersTitle: 'Уровни подсветки',
+    tiersNote: 'Нижняя граница каждого уровня в Divine; пусто = значение по умолчанию для вашего уровня персонажа. Посмотрите, что попадает в каждый уровень, прежде чем скачивать (как экономический аудит в Scalpel). Сохраняется в этом браузере.',
+    tierName: { T1: 'T1 красный, луч', T2: 'T2 оранжевый, луч', T3: 'T3 жёлтый, короткий луч', T4: 'T4 тихая подпись' } as Record<string, string>,
+    fromSell: 'от вашего порога продажи', items: (n: number) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'предмет' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'предмета' : 'предметов'}`, resetTiers: 'Сбросить к значениям уровня',
     download: 'Скачать фильтр',
     install: 'Установить в папку игры',
     filterP1: 'Созданный файл ставит подсветку ценного перед фильтром NeverSink — самым популярным фильтром PoE2, который ежедневно загружается из его релизов на GitHub. Автоматическая строгость следует уровню персонажа: regular в кампании, semi-strict с 65, strict с 80. Свой файл ',
@@ -272,6 +280,7 @@ const T = dict({
     .more { font-size: .6875rem; color: var(--muted); padding: 4px 6px; }
     details > summary { cursor: pointer; color: var(--muted); }
     .ok { color: var(--up); } .err { color: var(--down); }
+    table.tiers input { width: 5.5em; }
     .filter-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
     a.btn { background: var(--panel-2); border: 1px solid var(--border); border-radius: 4px; padding: 3px 9px; color: var(--accent); }
     .table-wrap.short { max-height: 520px; }
@@ -402,6 +411,27 @@ const T = dict({
         <button (click)="install()" [disabled]="installing()">{{ t.install }}</button>
         @if (installMsg(); as m) { <span [class]="m.ok ? 'ok' : 'err'">{{ m.text }}</span> }
       </div>
+      <h3>{{ t.tiersTitle }}</h3>
+      <p class="muted">{{ t.tiersNote }}</p>
+      @if (preview.value(); as pv) {
+        <table class="grid tiers">
+          <tbody>
+            @for (tr of pv.tiers; track tr.name; let i = $index) {
+              <tr>
+                <td>{{ t.tierName[tr.name] ?? tr.name }}</td>
+                <td class="num">
+                  @if (i < 3) {
+                    ≥ <input type="number" min="0" step="0.05" [placeholder]="pv.defaults[i]" [value]="tierBounds()[i] ?? ''" (change)="setTier(i, $event)" /> Div
+                  } @else { <span class="muted">{{ t.fromSell }}</span> }
+                </td>
+                <td class="num">{{ t.items(tr.count) }}</td>
+                <td class="muted">{{ tr.top.join(', ') }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+        <button type="button" (click)="resetTiers()">{{ t.resetTiers }}</button>
+      }
       <p class="muted">
         {{ t.filterP1 }}<span class="mono">data/filters/base.filter</span>{{ t.filterP2 }}<span class="mono">Documents/My Games/Path of Exile 2</span>{{ t.filterP3 }}
       </p>
@@ -565,8 +595,24 @@ export class LootPage {
   /** Null means auto (from the character level). */
   protected readonly strictness = signal<number | null>(null);
   /** A plain download link (no X-Lang header): the language goes in the query so the file's comments match the site. */
+  /** Hand-set lower bounds for T1, T2, T3 in Div (null = the level's default), kept in this browser. */
+  protected readonly tierBounds = signal<(number | null)[]>(loadTiers());
+  private readonly tiers = computed(() => { const b = this.tierBounds(); return { t1: b[0] ?? null, t2: b[1] ?? null, t3: b[2] ?? null }; });
+  protected readonly preview = resource({
+    params: () => ({ minEx: this.minEx(), tiers: this.tiers(), view: this.view.key() }),
+    loader: ({ params, abortSignal }) => this.api.lootFilterPreview(params.minEx, params.tiers, abortSignal),
+  });
+  protected setTier(i: number, e: Event): void {
+    const raw = this.val(e).trim();
+    const n = Number(raw);
+    const next = [...this.tierBounds()];
+    next[i] = raw === '' || !Number.isFinite(n) || n <= 0 ? null : n;
+    this.tierBounds.set(next);
+    saveTiers(next);
+  }
+  protected resetTiers(): void { this.tierBounds.set([null, null, null]); saveTiers([null, null, null]); }
   protected readonly filterUrl = computed(() => {
-    const u = this.api.lootFilterUrl(this.minEx(), this.strictness());
+    const u = this.api.lootFilterUrl(this.minEx(), this.strictness(), this.tiers());
     return `${u}${u.includes('?') ? '&' : '?'}lang=${LANG}`;
   });
   protected setStrictness(e: Event): void {
@@ -589,7 +635,7 @@ export class LootPage {
     this.installing.set(true);
     this.installMsg.set(null);
     try {
-      const path = await this.api.installLootFilter(this.minEx(), this.strictness());
+      const path = await this.api.installLootFilter(this.minEx(), this.strictness(), this.tiers());
       this.installMsg.set({ ok: true, text: T.writtenTo(path) });
     } catch (e) {
       this.installMsg.set({ ok: false, text: errText(e) });
@@ -601,6 +647,18 @@ export class LootPage {
   protected value(e: LootEntryDto): string { return fmtValue(e.valueDiv, e.valueEx); }
   protected val(e: Event): string { return (e.target as HTMLInputElement).value; }
   protected isOpen(e: Event): boolean { return (e.target as HTMLDetailsElement).open; }
+}
+
+const TIERS_KEY = 'loot.filterTiers';
+function loadTiers(): (number | null)[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(TIERS_KEY) ?? 'null') as unknown;
+    if (Array.isArray(v) && v.length === 3) return v.map((x) => (typeof x === 'number' && x > 0 ? x : null));
+  } catch { /* ignore a malformed value */ }
+  return [null, null, null];
+}
+function saveTiers(v: (number | null)[]): void {
+  try { localStorage.setItem(TIERS_KEY, JSON.stringify(v)); } catch { /* storage may be off */ }
 }
 
 function errText(e: unknown): string {

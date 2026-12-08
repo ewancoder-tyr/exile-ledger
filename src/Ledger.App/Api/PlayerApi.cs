@@ -11,7 +11,7 @@ namespace Ledger.App.Api;
 /// loot-filter generation and the unique-item economy. Reads precomputed tables and snapshots only.
 /// </summary>
 public sealed partial class PlayerApi(Db db, Queries queries, PlayerRepository player, TimeProvider time, IConfiguration config, CaveatRepository caveatRepo,
-    IHttpContextAccessor http)
+    IHttpContextAccessor http, Ledger.Ingest.GameData.ModTierStore modTiers, RelatedCatalog related)
 {
     private static long Unix(DateTime d) => new DateTimeOffset(DateTime.SpecifyKind(d, DateTimeKind.Utc)).ToUnixTimeSeconds();
     private double NowUnix => time.GetUtcNow().ToUnixTimeSeconds();
@@ -697,7 +697,7 @@ public sealed partial class PlayerApi(Db db, Queries queries, PlayerRepository p
 
     public async Task<PriceCheckDto> PriceCheckAsync(int user, string text, CancellationToken ct)
     {
-        var item = ItemText.Parse(text);
+        var item = ItemText.Parse(text) is { } it ? modTiers.WithRolls(it) : null;
         if (item is null)
             return new(false, null, null, null, null, null, false, null, [],
                 Loc.T("Could not read that. In game, hover the item and press Ctrl+C, then paste here (the text starts with \"Item Class:\").",
@@ -709,6 +709,21 @@ public sealed partial class PlayerApi(Db db, Queries queries, PlayerRepository p
         {
             var hits = uniques.Where(x => x.c.Name.StartsWith(name, StringComparison.OrdinalIgnoreCase)
                                           && (item.BaseType is null || x.c.BaseType is null || x.c.BaseType == item.BaseType)).ToList();
+            // Unidentified: the text names only the base. List every unique on that base (Exiled Exchange 2's resolver).
+            if (hits.Count == 0 && (item.Unidentified || item.BaseType is null))
+            {
+                var onBase = uniques.Where(x => string.Equals(x.c.BaseType, name, StringComparison.OrdinalIgnoreCase)
+                                                && !x.c.Name.EndsWith("(corrupted)", StringComparison.Ordinal)).ToList();
+                if (onBase.Count > 0)
+                {
+                    var cands = Loot.Classify(onBase.Select(x => x.c), profile, exPerDiv).Select(e => ToDto(e, e.Item.Key))
+                        .OrderByDescending(e => e.ValueDiv).ToList();
+                    var list = string.Join(", ", cands.Take(8).Select(e => $"{e.Name} ≈ {Loot.Price(e.ValueDiv, exPerDiv)}"));
+                    return new(true, item.ItemClass, item.Rarity, item.Name, item.BaseType, item.StackSize, true, cands[0], cands.Skip(1).ToList(),
+                        Loc.T($"Unidentified {name}: it is one of {cands.Count} unique{(cands.Count == 1 ? "" : "s")} on this base — {list}. Identify it (Scroll of Wisdom) and paste it again for its own price.",
+                            $"Неопознанный {name}: это один из уникальных предметов на этой базе ({cands.Count}) — {list}. Опознайте его (Scroll of Wisdom) и вставьте снова, чтобы узнать его цену."));
+                }
+            }
             var wanted = hits.Where(x => x.c.Name.EndsWith("(corrupted)", StringComparison.Ordinal) == item.Corrupted).ToList();
             if (wanted.Count == 0) wanted = hits;
             var entries = Loot.Classify(wanted.Select(x => x.c), profile, exPerDiv)
@@ -730,6 +745,8 @@ public sealed partial class PlayerApi(Db db, Queries queries, PlayerRepository p
             if (read.Signals.Count == 0 && !read.Use && NonUnique.Match(item.BaseType ?? item.Name, item.ItemLevel) is { } hit && verdict is Decision.Sell or Decision.Check)
                 why = await BaseTimingAsync(ctx, hit, verdict, why, ct);
             why = $"{Decide.Label(verdict)}: {why}";
+            if (read.Tiers.Count > 0)
+                why += Loc.T($" Good modifier tiers (T1 = best): {string.Join("; ", read.Tiers)}.", $" Хорошие тиры свойств (T1 — лучший): {string.Join("; ", read.Tiers)}.");
             return new(true, item.ItemClass, item.Rarity, item.Name, item.BaseType, item.StackSize, false, null, [], why);
         }
         if (string.Equals(name, Anchors.NameOf(Anchors.Divine), StringComparison.OrdinalIgnoreCase))
@@ -745,9 +762,9 @@ public sealed partial class PlayerApi(Db db, Queries queries, PlayerRepository p
                 Loc.T($"No exchange price for {name} in {priceLeague}.", $"Нет цены биржи на {name} в {priceLeague}."));
         var cand = currency.First(c => c.ItemId == match.Value.Id);
         var entry = ToDto(Loot.Classify([cand], profile, exPerDiv)[0], null);
-        var stack = item.StackSize is { } st && st > 1
+        var stack = (item.StackSize is { } st && st > 1
             ? Loc.T($" · your stack of {st:0} ≈ {Loot.Price(cand.ValueDiv * st, exPerDiv)}", $" · ваша стопка из {st:0} ≈ {Loot.Price(cand.ValueDiv * st, exPerDiv)}")
-            : "";
+            : "") + FullStack(item, cand.ValueDiv, exPerDiv);
         return new(true, item.ItemClass, item.Rarity, item.Name, item.BaseType, item.StackSize, true, entry, [], $"{cand.Name}: {entry.Note}{stack}");
     }
 
@@ -759,7 +776,8 @@ public sealed partial class PlayerApi(Db db, Queries queries, PlayerRepository p
 
     public string? FilterOutputPath => config["Ledger:FilterOutputPath"] is { Length: > 0 } p ? p : null;
 
-    public async Task<(string Text, string League)> LootFilterAsync(int user, double? minEx, CancellationToken ct, int? strictness = null)
+    public async Task<(string Text, string League)> LootFilterAsync(int user, double? minEx, CancellationToken ct, int? strictness = null,
+        double? t1 = null, double? t2 = null, double? t3 = null)
     {
         var (ctx, priceLeague, _, exPerDiv, uniques, currency, basis) = await CandidatesAsync(user, ct);
         // The filter highlights everything valuable whatever the level: a valuable drop is never a nuisance.
@@ -768,7 +786,20 @@ public sealed partial class PlayerApi(Db db, Queries queries, PlayerRepository p
         var level = strictness ?? LootFilter.AutoStrictness(ctx.Profile.CharacterLevel);
         var bp = CustomBaseFilterPath is { } custom && File.Exists(custom) ? custom : Ledger.Ingest.GameData.FilterBaseSync.BasePath(config, level);
         var baseText = bp is not null ? await File.ReadAllTextAsync(bp, ct) : null;
-        return (LootFilter.Generate(entries, profile, ctx.Dto.LeagueName, time.GetUtcNow().UtcDateTime, baseText, basis, ctx.Profile.CharacterLevel), priceLeague);
+        return (LootFilter.Generate(entries, profile, ctx.Dto.LeagueName, time.GetUtcNow().UtcDateTime, baseText, basis, ctx.Profile.CharacterLevel, (t1, t2, t3)), priceLeague);
+    }
+
+    /// <summary>What each highlight tier would hold with these bounds: Scalpel's economy audit, before writing the filter.</summary>
+    public async Task<LootFilterPreviewDto> LootFilterPreviewAsync(int user, double? minEx, double? t1, double? t2, double? t3, CancellationToken ct)
+    {
+        var (ctx, priceLeague, _, exPerDiv, uniques, currency, basis) = await CandidatesAsync(user, ct);
+        var profile = ctx.Profile with { CharacterLevel = null, LootMinEx = minEx ?? ctx.Profile.LootMinEx };
+        var entries = Loot.Classify(uniques.Select(u => u.c).Concat(currency), profile, exPerDiv);
+        var tiers = LootFilter.TiersFor(ctx.Profile.CharacterLevel, (t1, t2, t3));
+        var d = LootFilter.DefaultBounds(ctx.Profile.CharacterLevel);
+        var rows = LootFilter.Preview(entries, tiers)
+            .Select(x => new LootFilterTierDto(x.Tier.Name, x.Tier.MinDiv, x.Tier.Sound is not null, x.Count, x.Top)).ToList();
+        return new(priceLeague, basis, exPerDiv, profile.LootMinEx, ctx.Profile.CharacterLevel, [d.T1, d.T2, d.T3], rows);
     }
 
     public async Task<LootFilterInfoDto> LootFilterInfoAsync(int user, CancellationToken ct)

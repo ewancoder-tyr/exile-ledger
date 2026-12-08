@@ -152,6 +152,14 @@ public sealed partial record ItemText(string? ItemClass, string Rarity, string N
     /// <summary>Modifier lines (implicit, explicit, rune, enchant), with the "(implicit)"-style tags and the advanced
     /// text's roll ranges removed: "+78 to maximum Life".</summary>
     public IReadOnlyList<string> Mods { get; init; } = [];
+    /// <summary>The explicit modifier lines only (no implicit, rune, enchant or augment lines), cleaned like <see cref="Mods"/>:
+    /// the lines that have tiers.</summary>
+    public IReadOnlyList<string> Explicits { get; init; } = [];
+    /// <summary>The stack's maximum size ("Stack Size: 7/20" → 20), or null.</summary>
+    public double? MaxStack { get; init; }
+    /// <summary>Explicit modifiers read against the base's tier ladders; empty until the caller fills it from the game data
+    /// (<see cref="Analytics.ModTiers.Read"/>).</summary>
+    public IReadOnlyList<Analytics.ModRoll> Rolls { get; init; } = [];
     /// <summary>"Key: value" property lines below the name ("Item Quantity" → "+38%"), first occurrence wins.</summary>
     public IReadOnlyDictionary<string, string> Properties { get; init; } = new Dictionary<string, string>();
 
@@ -173,12 +181,14 @@ public sealed partial record ItemText(string? ItemClass, string Rarity, string N
         var itemClass = lines.FirstOrDefault(l => l.StartsWith("Item Class:", StringComparison.Ordinal))?["Item Class:".Length..].Trim();
         var names = lines.Skip(rarityAt + 1).TakeWhile(l => !l.StartsWith("---", StringComparison.Ordinal) && l.Length > 0).ToList();
         if (names.Count == 0) return null;
-        double? stack = null;
+        double? stack = null, maxStack = null;
         var stackLine = lines.FirstOrDefault(l => l.StartsWith("Stack Size:", StringComparison.Ordinal));
         if (stackLine is not null)
         {
             var v = stackLine["Stack Size:".Length..].Split('/')[0].Trim().Replace(",", "").Replace(" ", "").Replace("\u00a0", "");
             if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out var s)) stack = s;
+            var parts = stackLine["Stack Size:".Length..].Split('/');
+            if (parts.Length > 1 && double.TryParse(parts[1].Trim().Replace(",", "").Replace(" ", "").Replace("\u00a0", ""), NumberStyles.Float, CultureInfo.InvariantCulture, out var mx)) maxStack = mx;
         }
         var ilvl = IntAfter(lines, "Item Level:");
         var corrupted = lines.Any(l => l == "Corrupted");
@@ -200,6 +210,8 @@ public sealed partial record ItemText(string? ItemClass, string Rarity, string N
             Sockets = sockets,
             Unidentified = lines.Any(l => l == "Unidentified"),
             Mods = body.Where(IsMod).Select(CleanMod).ToList(),
+            Explicits = body.Where(l => IsMod(l) && !NotExplicit().IsMatch(l)).Select(CleanMod).ToList(),
+            MaxStack = maxStack,
             Properties = body.Where(l => l.Contains(": ", StringComparison.Ordinal) && !l.StartsWith('{'))
                 .Select(l => (k: l[..l.IndexOf(": ", StringComparison.Ordinal)].Trim(), v: l[(l.IndexOf(": ", StringComparison.Ordinal) + 2)..].Trim()))
                 .GroupBy(x => x.k, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First().v, StringComparer.OrdinalIgnoreCase),
@@ -225,6 +237,8 @@ public sealed partial record ItemText(string? ItemClass, string Rarity, string N
     private static partial Regex ModTag();
     [GeneratedRegex(@"\(\d+(\.\d+)?-\d+(\.\d+)?\)")]
     private static partial Regex RollRange();
+    [GeneratedRegex(@"\((implicit|rune|enchant|augmented)\)", RegexOptions.IgnoreCase)]
+    private static partial Regex NotExplicit();
     [GeneratedRegex(@"\s+")]
     private static partial Regex Spaces();
 }

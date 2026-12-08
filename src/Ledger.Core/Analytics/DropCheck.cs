@@ -6,15 +6,23 @@ namespace Ledger.Core.Analytics;
 /// <summary>What to do with a pasted non-unique drop.</summary>
 /// <param name="Use">Not a trade either way: run it yourself (waystones, tablets below the top tiers).</param>
 /// <param name="Signals">The modifiers or properties that carried the verdict, for display ("+112 life", "82% total resistances").</param>
-public sealed record DropRead(Decision Decision, string Reason, bool Use, IReadOnlyList<string> Signals);
+/// <param name="Tiers">Every explicit modifier in a good tier or better, best first ("T1/13 +201 to maximum Life"), when the
+/// base's tier ladders are known.</param>
+public sealed record DropRead(Decision Decision, string Reason, bool Use, IReadOnlyList<string> Signals)
+{
+    public IReadOnlyList<string> Tiers { get; init; } = [];
+}
 
 /// <summary>
 /// Reads a pasted non-unique item (rare, magic or normal gear, jewels, waystones, tablets) and says whether it is worth a
 /// player trade or goes to the NPC. No documented source prices rares (the trade site is off limits), so this applies the
 /// rules of thumb in <see cref="NonUniqueData.Rules"/> to the item's own modifiers: boots need movement speed; life and
 /// resistances together sell; +skill levels, Spirit, high physical/spell damage and speed rolls sell; everything else is
-/// vendored or disenchanted. "Sell" still means price it on the trade site first. Thresholds are deliberately coarse
-/// (strong / good); VERIFY them against the 1.0 modifier tiers on poe2db.
+/// vendored or disenchanted. "Sell" still means price it on the trade site first.
+/// <para>When the item carries its tier reading (<see cref="ItemText.Rolls"/>, from the game data's modifier ladders) a
+/// modifier counts by its tier on that base, as the overlay tools show it: strong = one of the two best tiers, good = the
+/// top third. Otherwise the fixed numbers below apply; they were checked against the ladders on 2026-12-08
+/// (docs/thirdparty-tools.md §1b: crit chance tops at 38%, a single rarity line at 19%, % energy shield at 110%).</para>
 /// </summary>
 public static partial class DropCheck
 {
@@ -33,14 +41,14 @@ public static partial class DropCheck
         new(Life(), 70, 100, v => Loc.T($"+{v:0} life", $"+{v:0} здоровья")),
         new(Spirit(), 30, 45, v => Loc.T($"+{v:0} Spirit", $"+{v:0} духа")),
         new(PhysPct(), 120, 170, v => Loc.T($"{v:0}% physical damage", $"{v:0}% физического урона"), IsWeapon),
-        new(SpellPct(), 60, 100, v => Loc.T($"{v:0}% spell damage", $"{v:0}% урона от чар")),
+        new(SpellPct(), 75, 105, v => Loc.T($"{v:0}% spell damage", $"{v:0}% урона от чар")),
         new(CastSpeed(), 20, 28, v => Loc.T($"{v:0}% cast speed", $"{v:0}% скорости сотворения чар")),
         new(AttackSpeed(), 12, 20, v => Loc.T($"{v:0}% attack speed", $"{v:0}% скорости атаки")),
-        new(CritChance(), 30, 45, v => Loc.T($"{v:0}% critical hit chance", $"{v:0}% шанса крит. удара")),
+        new(CritChance(), 25, 33, v => Loc.T($"{v:0}% critical hit chance", $"{v:0}% шанса крит. удара")),
         new(CritDamage(), 25, 35, v => Loc.T($"{v:0}% critical damage bonus", $"{v:0}% бонуса крит. урона")),
-        new(Rarity(), 20, 30, v => Loc.T($"{v:0}% item rarity", $"{v:0}% редкости предметов")),
+        new(Rarity(), 15, 18, v => Loc.T($"{v:0}% item rarity", $"{v:0}% редкости предметов")),
         new(FlatEs(), 50, 80, v => Loc.T($"+{v:0} energy shield", $"+{v:0} энергетического щита")),
-        new(PctEs(), 80, 110, v => Loc.T($"{v:0}% energy shield", $"{v:0}% энергетического щита")),
+        new(PctEs(), 80, 92, v => Loc.T($"{v:0}% energy shield", $"{v:0}% энергетического щита")),
     ];
 
     /// <summary>Total resistances that count as a selling point (single resistances + 3 × "all Elemental", chaos included).</summary>
@@ -48,7 +56,9 @@ public static partial class DropCheck
     /// <summary>Boots below this movement speed are vendored whatever else they roll.</summary>
     public const double BootsMinMove = 20;
 
-    public static DropRead Read(ItemText item)
+    public static DropRead Read(ItemText item) => ReadCore(item) with { Tiers = GoodTiers(item) };
+
+    private static DropRead ReadCore(ItemText item)
     {
         var cls = item.ItemClass ?? "";
         if (cls.Contains("Waystone", StringComparison.OrdinalIgnoreCase) || item.Name.StartsWith("Waystone", StringComparison.OrdinalIgnoreCase))
@@ -69,7 +79,7 @@ public static partial class DropCheck
                     "Не опознан: опознайте его (Scroll of Wisdom) и вставьте снова, ведь редкие предметы оцениваются по свойствам.")
                 + (baseWanted ? " " + baseWhy : ""), false, []);
 
-        var (score, strong, found) = Score(item.Mods, cls);
+        var (score, strong, found) = Score(item, cls);
         var exceptional = Exceptional(item, cls);
         if (exceptional is not null) found.Add(exceptional);
         var list = string.Join(", ", found);
@@ -91,21 +101,26 @@ public static partial class DropCheck
         return new(Decision.Vendor, weak + Npc(item), false, found);
     }
 
-    /// <summary>Strong = 2, good = 1; resistances counted as one total.</summary>
-    private static (int Score, int Strong, List<string> Found) Score(IReadOnlyList<string> mods, string cls)
+    /// <summary>Strong = 2, good = 1; resistances counted as one total. A modifier with a known tier counts by its tier.</summary>
+    private static (int Score, int Strong, List<string> Found) Score(ItemText item, string cls)
     {
+        var mods = item.Mods;
         var score = 0;
         var strong = 0;
         var found = new List<string>();
         foreach (var s in Signals)
         {
             if (s.Slot is { } slot && !slot(cls)) continue;
-            var v = Max(mods, s.Pattern);
-            if (v < s.Good) continue;
-            var isStrong = v >= s.Strong;
+            var (v, line) = MaxLine(mods, s.Pattern);
+            if (line is null) continue;
+            var roll = item.Rolls.FirstOrDefault(r => r.Line == line);
+            bool isGood, isStrong;
+            if (roll is not null) { isGood = roll.Good; isStrong = roll.Strong; }
+            else { isGood = v >= s.Good; isStrong = v >= s.Strong; }
+            if (!isGood) continue;
             score += isStrong ? 2 : 1;
             if (isStrong) strong++;
-            found.Add(s.Label(v));
+            found.Add(s.Label(v) + (roll is not null ? $" ({roll.Label})" : ""));
         }
         var res = Resistances(mods);
         if (res >= GoodRes)
@@ -117,6 +132,10 @@ public static partial class DropCheck
         }
         return (score, strong, found);
     }
+
+    /// <summary>Explicit modifiers in a good tier or better, best tier first.</summary>
+    public static IReadOnlyList<string> GoodTiers(ItemText item) =>
+        item.Rolls.Where(r => r.Good).OrderBy(r => r.Tier).ThenByDescending(r => r.Of).Select(r => $"{r.Label} {r.Line}").ToList();
 
     /// <summary>Over-quality or over-socketed (NeverSink's "exceptional" rule), or null.</summary>
     private static string? Exceptional(ItemText item, string cls)
@@ -186,6 +205,15 @@ public static partial class DropCheck
             ? Loc.T(" It has quality or sockets: salvaging gives quality currency or Artificer's Shards.", " У него есть качество или гнёзда: разбор даёт валюту качества или Artificer's Shards.")
             : "";
         return Loc.T($"Sell it to an NPC for gold{dis}.{salvage}", $"Продайте торговцу (NPC) за золото{dis}.{salvage}");
+    }
+
+    private static (double Value, string? Line) MaxLine(IReadOnlyList<string> mods, Regex pattern)
+    {
+        (double, string?) best = (0, null);
+        foreach (var m in mods)
+            if (pattern.Match(m) is { Success: true } x && double.Parse(x.Groups["v"].Value, CultureInfo.InvariantCulture) is var v && (best.Item2 is null || v > best.Item1))
+                best = (v, m);
+        return best;
     }
 
     private static double Max(IReadOnlyList<string> mods, Regex pattern) =>

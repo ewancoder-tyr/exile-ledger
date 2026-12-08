@@ -10,3 +10,6 @@ web/dist/
 web/.angular/
 
 research/.venv/
+
+# Cloned community tools, read for reference (docs/thirdparty-tools.md); not part of this repo.
+thirdparty/

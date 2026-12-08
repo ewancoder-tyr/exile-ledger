@@ -114,6 +114,11 @@ const T = dict({
     search: 'Search', searchPh: 'name, base or group',
     kind: 'Kind', kAll: 'all', kCurrency: 'currency', kUnique: 'uniques', kBase: 'non-unique bases',
     onlyHeld: 'only what I hold',
+    stashBtn: 'Stash search text',
+    stashTip: 'Text for the in-game stash search that highlights the items in this list (verdict, kind and "only what I hold" apply). You paste it yourself.',
+    stashHead: (n: number) => `Paste into the stash search box (Ctrl+F in the stash) to highlight these ${n} item${n === 1 ? '' : 's'}. One string at a time; the box takes 250 characters.`,
+    stashNone: 'Nothing in this list to search for (exchange items and uniques only).',
+    stashAlso: 'Also lights up', copy: 'Copy', copied: 'copied',
     rows: (n: number) => `${n} rows`,
     focusWhy: 'vendor and check-by-hand verdicts, and rows without enough history; what you hold always shows',
     noBaseHistory: 'no price history for bases', compare: 'compare',
@@ -147,6 +152,11 @@ const T = dict({
     search: 'Поиск', searchPh: 'название, база или группа',
     kind: 'Тип', kAll: 'все', kCurrency: 'валюта', kUnique: 'уникальные', kBase: 'неуникальные базы',
     onlyHeld: 'только то, что у меня есть',
+    stashBtn: 'Текст для поиска в тайнике',
+    stashTip: 'Текст для поиска в тайнике в игре, подсвечивающий предметы этого списка (учитываются вердикт, вид и «только то, что у меня есть»). Вставляете вы сами.',
+    stashHead: (n: number) => `Вставьте в поиск тайника (Ctrl+F в тайнике), чтобы подсветить эти предметы (${n}). По одной строке за раз; поле вмещает 250 символов.`,
+    stashNone: 'В этом списке нечего искать (только предметы биржи и уникальные).',
+    stashAlso: 'Также подсветит', copy: 'Копировать', copied: 'скопировано',
     rows: (n) => `${n} ${plural(n, 'строка', 'строки', 'строк')}`,
     focusWhy: 'вердикты «Торговцу» и «Проверить вручную», а также строки без достаточной истории; то, что у вас есть, видно всегда',
     noBaseHistory: 'для баз нет истории цен', compare: 'сравнить',
@@ -199,6 +209,8 @@ const FOCUS_HIDES = new Set(['Vendor', 'Check']);
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterLink, ChartComponent, ColumnsComponent, FocusNoteComponent, LoadStateComponent, PoedbLinkComponent, PageHelpComponent, TermDirective, ...FORMAT_PIPES],
   styles: `
+    .stash-search .ss-row { display: flex; gap: 8px; align-items: center; margin: 4px 0; }
+    .stash-search code { flex: 1; overflow-wrap: anywhere; font: .75rem var(--mono); background: var(--panel-2); padding: 4px 6px; border-radius: 3px; }
     .summary { font-size: .9375rem; line-height: 1.5; color: var(--heading); }
     .facts { display: flex; flex-wrap: wrap; gap: 4px 22px; margin-bottom: 8px; }
     .facts .k { color: var(--muted); margin-right: 6px; }
@@ -284,9 +296,22 @@ const FOCUS_HIDES = new Set(['Vendor', 'Check']);
               <option value="base" [selected]="kind() === 'base'">{{ t.kBase }}</option>
             </select></label>
           <label appTerm="youHold"><input type="checkbox" [checked]="heldOnly()" (change)="heldOnly.set(!heldOnly())" />{{ t.onlyHeld }}</label>
+          <button type="button" (click)="stashSearch()" [title]="t.stashTip" data-help="decide.stash">{{ t.stashBtn }}</button>
           <span class="muted mono">{{ t.rows(rows().length) }}</span>
           <app-columns table="decide" [defs]="headers" />
         </div>
+
+        @if (stash(); as ss) {
+          <section class="panel stash-search">
+            @if (ss.strings.length) {
+              <p class="muted">{{ t.stashHead(ss.count) }}</p>
+              @for (str of ss.strings; track $index) {
+                <div class="ss-row"><code>{{ str }}</code><button type="button" (click)="copy(str, $index)">{{ copiedAt() === $index ? t.copied : t.copy }}</button></div>
+              }
+              @if (ss.alsoMatches.length) { <p class="muted">{{ t.stashAlso }}: {{ ss.alsoMatches.join(', ') }}</p> }
+            } @else { <p class="muted">{{ t.stashNone }}</p> }
+          </section>
+        }
 
         <section class="panel" data-help="decide.table">
           <app-focus-note [hidden]="focusHidden()" [why]="t.focusWhy" />
@@ -397,6 +422,15 @@ export class DecidePage {
   protected readonly verdict = signal<string | null>(this.query.get('verdict'));
   protected readonly heldOnly = signal(this.query.get('held') === '1');
   protected readonly limit = signal(PAGE);
+  protected readonly stash = signal<Awaited<ReturnType<ApiService['stashSearch']>> | null>(null);
+  protected readonly copiedAt = signal<number | null>(null);
+  protected async stashSearch(): Promise<void> {
+    this.copiedAt.set(null);
+    this.stash.set(await this.api.stashSearch(this.verdict(), this.heldOnly(), this.kind() || null));
+  }
+  protected async copy(text: string, i: number): Promise<void> {
+    try { await navigator.clipboard.writeText(text); this.copiedAt.set(i); } catch { this.copiedAt.set(null); }
+  }
   // Verdict order first (the API orders by purchasing power inside each verdict; the sort is stable).
   protected readonly sort = new SortState<Col>('label', 'asc');
 

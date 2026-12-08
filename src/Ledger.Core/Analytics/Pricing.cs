@@ -57,22 +57,59 @@ public static class Pricer
     /// <summary>Volume in Div at which confidence reaches 0.5.</summary>
     public const double HalfConfidenceDiv = 0.5;
 
+    /// <summary>Weight of the previous hour's rates, in Div traded. Small next to a liquid hour (thousands of Div), it keeps a
+    /// ghost market (permanent Hardcore: 3–17 Div an hour, fills at 100 and at 1000 Ex on the same day) from jerking the
+    /// rate, and decides alone when nothing traded. An exponential smoothing whose memory shortens as volume grows.</summary>
+    public const double PriorWeightDiv = 25;
+
+    /// <summary>
+    /// The three anchor pairs (Div|Ex, Chaos|Ex, Div|Chaos) are three observations of two unknowns. Each is weighted by
+    /// the value it traded (in Div) and the rates are the weighted least-squares fit on log rates, so the liquid side of
+    /// the triangle sets the rate. Taking the direct pair whatever its size let a thin Div|Ex (82 Div at 901–5000 Ex in
+    /// Standard on 2026-12-08, against 6,671 Div traded for Chaos) set Div:Ex 2× off poe.ninja, which prices each
+    /// item on its highest-volume pair (docs/thirdparty-tools.md §1a). The previous hour's rates join with a fixed weight
+    /// so that thin hours lean on history and one traded pair still gives both rates.
+    /// </summary>
     public static AnchorRates Rates(IReadOnlyList<PairObs> obs, AnchorIds a, AnchorRates previous)
     {
-        double? Direct(int item, int quote)
+        PairObs? Direct(int item, int quote)
         {
             foreach (var o in obs)
-                if (o.Item == item && o.Quote == quote && o.Traded) return o.Vwap;
+                if (o.Item == item && o.Quote == quote && o.Traded) return o;
             return null;
         }
 
-        var divEx = Direct(a.Divine, a.Exalted);
-        var chaosEx = Direct(a.Chaos, a.Exalted);
-        var divChaos = Direct(a.Divine, a.Chaos);
-        bool divObs = divEx is not null, chaosObs = chaosEx is not null;
+        var de = Direct(a.Divine, a.Exalted);
+        var ce = Direct(a.Chaos, a.Exalted);
+        var dc = Direct(a.Divine, a.Chaos);
+        bool divObs = de is not null || (dc is not null && ce is not null), chaosObs = ce is not null || (dc is not null && de is not null);
 
-        divEx ??= divChaos * chaosEx ?? divChaos * previous.ChaosEx ?? previous.DivEx;
-        chaosEx ??= divEx / divChaos ?? previous.ChaosEx;
+        // Chaos per Div, roughly, to size the Chaos|Ex trade in Div.
+        var chaosPerDiv = dc?.Vwap ?? previous.ChaosDiv ?? (de is { } d0 && ce is { } c0 ? d0.Vwap / c0.Vwap : (double?)null);
+        double w1 = de?.VolItem ?? 0, w3 = dc?.VolItem ?? 0;
+        double w2 = ce is { } c && chaosPerDiv is > 0 ? c.VolItem / chaosPerDiv.Value : 0;
+        double la = de is { } x1 ? Math.Log(x1.Vwap) : 0, lb = ce is { } x2 ? Math.Log(x2.Vwap) : 0, lc = dc is { } x3 ? Math.Log(x3.Vwap) : 0;
+
+        // Previous rates as weak observations of the two unknowns directly.
+        double p1 = 0, p2 = 0, lpa = 0, lpb = 0;
+        if (previous.DivEx is > 0) { p1 = PriorWeightDiv; lpa = Math.Log(previous.DivEx.Value); }
+        if (previous.ChaosEx is > 0) { p2 = PriorWeightDiv; lpb = Math.Log(previous.ChaosEx.Value); }
+
+        // Normal equations of Σ w1(x−a)² + w2(y−b)² + w3(x−y−c)² + p1(x−pa)² + p2(y−pb)².
+        double a11 = w1 + w3 + p1, a12 = -w3, a22 = w2 + w3 + p2;
+        double b1 = w1 * la + w3 * lc + p1 * lpa, b2 = w2 * lb - w3 * lc + p2 * lpb;
+        var det = a11 * a22 - a12 * a12;
+        if (det > 1e-12)
+        {
+            var x = (b1 * a22 - a12 * b2) / det;
+            var y = (a11 * b2 - a12 * b1) / det;
+            return new AnchorRates(Math.Exp(x), Math.Exp(y), divObs, chaosObs);
+        }
+
+        // Not enough to pin both: keep what is known.
+        double? divEx = de?.Vwap ?? previous.DivEx, chaosEx = ce?.Vwap ?? previous.ChaosEx;
+        if (de is null && dc is not null && chaosEx is not null) divEx = dc.Value.Vwap * chaosEx;
+        if (ce is null && dc is not null && divEx is not null) chaosEx = divEx / dc.Value.Vwap;
         return new AnchorRates(divEx, chaosEx, divObs, chaosObs);
     }
 

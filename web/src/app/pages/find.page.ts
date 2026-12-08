@@ -58,6 +58,9 @@ const T = dict({
     others: 'Other matches',
     caveat: 'Patch', unversioned: '(unversioned)', mayNotApply: 'Past-league history may not apply.',
     rulesTitle: 'Rules of thumb for non-unique drops',
+    related: 'Related items',
+    relatedNote: 'What it unlocks or drops, where it comes from, and items used with it (list from Exiled Exchange 2). Prices and verdicts where this app has them.',
+    dir: { 'leads-to': 'leads to', 'comes-from': 'comes from', with: 'goes with' } as Record<string, string>,
     rulesNote: 'No documented source prices PoE2 bases or rares; these come from community sources. Check the trade site before listing.',
     appliesTo: 'Applies to', rule: 'Rule',
     footer: 'Medians over past leagues are priors, not forecasts; 1.0 is free-to-play with a new player base. Unique prices are asking prices.',
@@ -105,6 +108,9 @@ const T = dict({
     others: 'Другие совпадения',
     caveat: 'Патч', unversioned: '(без версии)', mayNotApply: 'История прошлых лиг может быть неприменима.',
     rulesTitle: 'Эмпирические правила для неуникальных дропов',
+    related: 'Связанные предметы',
+    relatedNote: 'Что он открывает или из чего выпадает, откуда берётся и с чем используется (список из Exiled Exchange 2). Цены и вердикты — там, где они есть в этом приложении.',
+    dir: { 'leads-to': 'ведёт к', 'comes-from': 'берётся из', with: 'вместе с' } as Record<string, string>,
     rulesNote: 'Ни один документированный источник не даёт цены баз и редких предметов PoE2; правила из источников сообщества. Перед выставлением проверьте сайт торговли.',
     appliesTo: 'Относится к', rule: 'Правило',
     footer: 'Медианы по прошлым лигам — приоры, а не прогнозы; 1.0 бесплатна, и игроков будет много новых. Цены уникальных — запрашиваемые.',
@@ -527,6 +533,25 @@ export function phaseRows(c: CompareDto | null | undefined, key: string): { phas
             <app-item-track data-help="find.track" [itemId]="trackId()" [unique]="trackUnique()" />
           }
         </div>
+
+        @if (x.related.length) {
+          <section class="panel" data-help="find.related">
+            <h2>{{ t.related }}</h2>
+            <p class="muted">{{ t.relatedNote }}</p>
+            <table class="grid">
+              <thead><tr><th></th><th>{{ t.name }}</th><th>{{ t.base }}</th><th class="num">{{ t.price }}</th><th appTerm="verdict">{{ t.verdict }}</th></tr></thead>
+              <tbody>
+                @for (r of x.related; track $index) {
+                  <tr><td class="muted">{{ t.dir[r.direction] ?? r.direction }}</td>
+                    <td>@if (r.key) { <a routerLink="/find" [queryParams]="withView({ k: r.key })">{{ r.name }}</a> } @else { {{ r.name }} }</td>
+                    <td class="muted">{{ r.baseType }}</td>
+                    <td class="num">{{ r.priceDiv | price }}</td>
+                    <td>@if (r.label) { <span [class]="'v sm ' + verdictCls(r.decision ?? '')">{{ r.label }}</span> }</td></tr>
+                }
+              </tbody>
+            </table>
+          </section>
+        }
 
         @if (x.variants.length || x.uniqueVariants.length) {
           <section class="panel" data-help="find.variants">

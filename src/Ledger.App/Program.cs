@@ -30,6 +30,11 @@ builder.Services.AddLedger(builder.Configuration);
 builder.Services.AddSingleton<Queries>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<PlayerApi>();
+builder.Services.AddSingleton(_ =>
+{
+    using var stream = typeof(PlayerApi).Assembly.GetManifestResourceStream("related-items.json");
+    return stream is null ? Ledger.Core.Analytics.RelatedCatalog.Empty : Ledger.Core.Analytics.RelatedCatalog.Parse(new StreamReader(stream).ReadToEnd());
+});
 builder.Services.AddSingleton<DataHealthApi>();
 builder.Services.AddSingleton<Ledger.App.Owner.UserAuth>();
 builder.Services.AddSingleton<Ledger.App.Owner.TelegramLinks>();
@@ -161,16 +166,18 @@ me.MapGet("/today", (HttpContext http, PlayerApi p, CancellationToken ct) => p.T
 me.MapGet("/loot", (HttpContext http, PlayerApi p, CancellationToken ct, int? level) => p.LootAsync(http.UserId(), level, ct));
 me.MapPost("/pricecheck", (ParseTextDto body, HttpContext http, PlayerApi p, CancellationToken ct) => p.PriceCheckAsync(http.UserId(), body.Text, ct));
 me.MapGet("/lootfilter/info", (HttpContext http, PlayerApi p, CancellationToken ct) => p.LootFilterInfoAsync(http.UserId(), ct));
-me.MapGet("/lootfilter", async (HttpContext http, PlayerApi p, CancellationToken ct, double? minEx, int? strictness) =>
+me.MapGet("/lootfilter/preview", (HttpContext http, PlayerApi p, CancellationToken ct, double? minEx, double? t1, double? t2, double? t3) =>
+    p.LootFilterPreviewAsync(http.UserId(), minEx, t1, t2, t3, ct));
+me.MapGet("/lootfilter", async (HttpContext http, PlayerApi p, CancellationToken ct, double? minEx, int? strictness, double? t1, double? t2, double? t3) =>
 {
-    var (text, _) = await p.LootFilterAsync(http.UserId(), minEx, ct, strictness);
+    var (text, _) = await p.LootFilterAsync(http.UserId(), minEx, ct, strictness, t1, t2, t3);
     return Results.File(System.Text.Encoding.UTF8.GetBytes(text), "text/plain; charset=utf-8", "exile-ledger.filter");
 }).Produces<string>(200, "text/plain");
-me.MapPost("/lootfilter/install", async Task<Microsoft.AspNetCore.Http.HttpResults.Results<Microsoft.AspNetCore.Http.HttpResults.Ok<string>, Microsoft.AspNetCore.Http.HttpResults.BadRequest<string>>> (HttpContext http, PlayerApi p, CancellationToken ct, double? minEx, int? strictness) =>
+me.MapPost("/lootfilter/install", async Task<Microsoft.AspNetCore.Http.HttpResults.Results<Microsoft.AspNetCore.Http.HttpResults.Ok<string>, Microsoft.AspNetCore.Http.HttpResults.BadRequest<string>>> (HttpContext http, PlayerApi p, CancellationToken ct, double? minEx, int? strictness, double? t1, double? t2, double? t3) =>
 {
     // Writes the filter into the game's filter folder when the host runs on the gaming machine (a plain file write).
     if (p.FilterOutputPath is not { } path) return TypedResults.BadRequest(Ledger.Core.Loc.T("Ledger__FilterOutputPath is not configured; download the file instead.", "Ledger__FilterOutputPath не настроен; скачайте файл."));
-    var (text, _) = await p.LootFilterAsync(http.UserId(), minEx, ct, strictness);
+    var (text, _) = await p.LootFilterAsync(http.UserId(), minEx, ct, strictness, t1, t2, t3);
     await File.WriteAllTextAsync(path + ".tmp", text, ct);
     File.Move(path + ".tmp", path, overwrite: true);
     return TypedResults.Ok(path);
@@ -256,6 +263,9 @@ api.MapGet("/lookup", async (string? q, string? key, HttpContext http, PlayerApi
     await p.LookupAsync((await auth.CurrentAsync(http, ct))?.User, q, key, ct));
 api.MapGet("/lookup/index", async (HttpContext http, PlayerApi p, Ledger.App.Owner.UserAuth auth, CancellationToken ct) =>
     await p.LookupIndexAsync((await auth.CurrentAsync(http, ct))?.User, ct));
+// Stash-search text for the items one verdict names (Scalpel's regex tool, done here): the player pastes it.
+api.MapGet("/stashsearch", async (string? verdict, bool? held, string? kind, HttpContext http, PlayerApi p, Ledger.App.Owner.UserAuth auth, CancellationToken ct) =>
+    await p.StashSearchAsync((await auth.CurrentAsync(http, ct))?.User, verdict, held ?? false, kind, ct));
 // Purchasing power by league age for up to eight assets (keys from /decide, comma-separated).
 api.MapGet("/compare", async (string keys, HttpContext http, PlayerApi p, Ledger.App.Owner.UserAuth auth, CancellationToken ct) =>
     await p.CompareAsync((await auth.CurrentAsync(http, ct))?.User, keys.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), ct));

@@ -20,6 +20,8 @@ Plays slowly (long campaign, endgame weeks after launch), so low-effort advice m
 | `docs/analytics.md` | dashboard, buy/sell rankings, charts, indicators and their tables |
 | `docs/research.md` | hypotheses, unverified numbers from discovery, research deliverables |
 | `docs/i18n.md` | adding or changing **any** user-visible text: every string ships in English and Russian |
+| `docs/thirdparty-tools.md` | Exiled Exchange 2 / Scalpel: cross-check against poe.ninja, what was ported (Scalpel is AGPL: ideas only, no code or data) |
+| `docs/using-overlays.md` | how to use the overlay features that stay in those tools, next to this app |
 
 Anything marked **VERIFY** in those files is a belief, not a fact. Confirm it against the
 backfilled data before building on it, then update the doc.

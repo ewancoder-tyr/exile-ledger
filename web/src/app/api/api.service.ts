@@ -14,6 +14,10 @@ export type Json<P extends GetPath> =
 type PathParams<P extends GetPath> = Op<P> extends { parameters: { path: infer X } } ? X : never;
 type QueryParams<P extends GetPath> = Op<P> extends { parameters: { query?: infer X } } ? X : never;
 
+/** Hand-set lower bounds in Div for the filter's T1, T2 and T3; null keeps the character level's default. */
+export type FilterTiers = { t1: number | null; t2: number | null; t3: number | null } | undefined;
+const tierQuery = (t: FilterTiers) => ({ t1: t?.t1 ?? undefined, t2: t?.t2 ?? undefined, t3: t?.t3 ?? undefined });
+
 export class ApiError extends Error {
   constructor(readonly status: number, readonly url: string, readonly detail = '') {
     super(detail || (status === 401 ? 'Sign in required' : `HTTP ${status} for ${url}`));
@@ -118,12 +122,20 @@ export class ApiService {
   priceCheck(text: string) {
     return this.send<PriceCheckDto>('POST', '/api/pricecheck', { text });
   }
-  /** URL of the generated loot filter (a file download). */
-  lootFilterUrl(minEx?: number | null, strictness?: number | null): string {
-    return buildUrl('/api/lootfilter', undefined, { minEx: minEx ?? undefined, strictness: strictness ?? undefined });
+  /** URL of the generated loot filter (a file download). `tiers`: hand-set lower bounds in Div for T1, T2, T3 (null = level default). */
+  lootFilterUrl(minEx?: number | null, strictness?: number | null, tiers?: FilterTiers): string {
+    return buildUrl('/api/lootfilter', undefined, { minEx: minEx ?? undefined, strictness: strictness ?? undefined, ...tierQuery(tiers) });
   }
-  installLootFilter(minEx?: number | null, strictness?: number | null) {
-    return this.send<string>('POST', buildUrl('/api/lootfilter/install', undefined, { minEx: minEx ?? undefined, strictness: strictness ?? undefined }), undefined);
+  installLootFilter(minEx?: number | null, strictness?: number | null, tiers?: FilterTiers) {
+    return this.send<string>('POST', buildUrl('/api/lootfilter/install', undefined, { minEx: minEx ?? undefined, strictness: strictness ?? undefined, ...tierQuery(tiers) }), undefined);
+  }
+  /** What each highlight tier would hold with these bounds (before writing the filter). */
+  lootFilterPreview(minEx: number | null, tiers: FilterTiers, signal?: AbortSignal) {
+    return this.get('/api/lootfilter/preview', { query: { minEx: minEx ?? undefined, ...tierQuery(tiers) } }, signal);
+  }
+  /** Stash-search text for the items one Decide verdict names (null = all), optionally only what you hold. */
+  stashSearch(verdict: string | null, held: boolean, kind: string | null, signal?: AbortSignal) {
+    return this.get('/api/stashsearch', { query: { verdict: verdict ?? undefined, held: held || undefined, kind: kind || undefined } }, signal);
   }
   lootFilterInfo(signal?: AbortSignal) {
     return this.get('/api/lootfilter/info', {}, signal);

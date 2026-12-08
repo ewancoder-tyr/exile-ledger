@@ -38,7 +38,7 @@ public sealed partial class PlayerApi
         var res = await DecideCoreAsync(user, ct);
         var rows = res.Dto.Rows;
         var text = (q ?? "").Trim();
-        var parsed = text.Contains('\n') ? ItemText.Parse(text) : null;
+        var parsed = text.Contains('\n') && ItemText.Parse(text) is { } it ? modTiers.WithRolls(it) : null;
         var parsedDto = parsed is null ? null
             : new LookupParsedDto(parsed.ItemClass, parsed.Rarity, parsed.Name, parsed.BaseType, parsed.StackSize, parsed.ItemLevel, parsed.Corrupted);
 
@@ -92,9 +92,15 @@ public sealed partial class PlayerApi
     {
         var name = item.Name.Trim();
         if (item.Rarity.Equals("Unique", StringComparison.OrdinalIgnoreCase))
-            return rows.Where(r => r.Kind == "unique" && r.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+        {
+            var named = rows.Where(r => r.Kind == "unique" && r.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
                 .OrderByDescending(r => item.BaseType is not null && string.Equals(r.BaseType, item.BaseType, StringComparison.OrdinalIgnoreCase))
                 .ThenByDescending(r => r.PriceDiv is not null).ToList();
+            // Unidentified: only the base is known; every unique on it is a candidate, the most valuable first.
+            return named.Count > 0 || !(item.Unidentified || item.BaseType is null) ? named
+                : rows.Where(r => r.Kind == "unique" && string.Equals(r.BaseType, name, StringComparison.OrdinalIgnoreCase))
+                    .OrderByDescending(r => r.PriceDiv ?? 0).ToList();
+        }
         if (item.Rarity is "Rare" or "Magic" or "Normal")
         {
             // Modifiers, waystone tiers and jewels are read from the item itself (DropCheck); only a plain wanted base
@@ -294,7 +300,40 @@ public sealed partial class PlayerApi
             await ExaltedIdAsync(ct), await ChaosIdAsync(ct), divId);
         return new LookupDossierDto(row, d.From + " → " + d.To, d.Horizon, d.PriceBasis, d.ExPerDiv, d.MinSellDiv, d.DivVsBasket, ctx.Dto.Pending,
             points, loot, market, marketLeague, unique, uniqueLeague, uniqueVariants, variants, moveRows, movesSource, compare, store, caveats, rules,
-            parsed?.StackSize, stackValue, divineKey, answer);
+            parsed?.StackSize, stackValue, divineKey, answer, Related(row, rows));
+    }
+
+    /// <summary>Related items with this app's price and verdict where it has a row for them.</summary>
+    private List<LookupRelatedDto> Related(DecideRowDto row, IReadOnlyList<DecideRowDto> rows) =>
+        related.For(row.Name).Take(24).Select(r =>
+        {
+            var hit = rows.Where(x => x.Name.Equals(r.Name, StringComparison.OrdinalIgnoreCase)
+                                      && (r.Kind != "UNIQUE" || x.Kind == "unique")
+                                      && (r.BaseType is null || x.BaseType is null || x.BaseType.Equals(r.BaseType, StringComparison.OrdinalIgnoreCase)))
+                .OrderByDescending(x => x.PriceDiv is not null).FirstOrDefault();
+            return new LookupRelatedDto(r.Direction, r.Kind, r.Name, r.BaseType, hit?.Key, hit?.PriceDiv, hit?.Decision, hit?.Label);
+        }).ToList();
+
+    /// <summary>" · a full stack of 20 ≈ …" when the pasted text gives the stack's maximum (Exiled Exchange 2's stack value).</summary>
+    public static string FullStack(ItemText? parsed, double priceDiv, double exPerDiv) =>
+        parsed?.MaxStack is { } max && max > 1 && priceDiv > 0
+            ? Loc.T($" · a full stack of {max:0} ≈ {Loot.Price(priceDiv * max, exPerDiv)}", $" · полная стопка из {max:0} ≈ {Loot.Price(priceDiv * max, exPerDiv)}")
+            : "";
+
+    /// <summary>How fast it trades and against what, from the exchange quotes of the last 24 hours (the overlays show poe.ninja's
+    /// volume per hour and highest-volume pair): "Trades ≈ 140 an hour, mostly against Exalted Orb (80%)."</summary>
+    public static string? Flow(ItemDetailDto? market)
+    {
+        if (market is null || market.Quotes.Count == 0) return null;
+        var total = market.Quotes.Sum(q => q.VolItem24h);
+        if (total <= 0) return Loc.T("No trades on the exchange in the last 24 hours: a sale may take a while.",
+            "За последние 24 часа сделок на бирже не было: продажа может занять время.");
+        var top = market.Quotes.MaxBy(q => q.VolItem24h)!;
+        var perHour = total / 24.0;
+        var rate = perHour >= 10 ? perHour.ToString("0", CultureInfo.InvariantCulture) : perHour.ToString("0.#", CultureInfo.InvariantCulture);
+        var share = (double)top.VolItem24h / total;
+        return Loc.T($"Trades ≈ {rate} an hour on the exchange, mostly against {top.Quote} ({share:0%}): ask in {top.Quote} to sell fastest.",
+            $"Торгуется ≈ {rate} в час на бирже, в основном за {top.Quote} ({share:0%}): быстрее всего продать за {top.Quote}.");
     }
 
     private static bool IsCorrupted(string name) => name.EndsWith(" (corrupted)", StringComparison.Ordinal);
@@ -313,6 +352,11 @@ public sealed partial class PlayerApi
 
         // The verdict itself heads the page (Row.Reason); the reading is everything around it.
 
+        if (parsed is { Rarity: "Unique" } && (parsed.Unidentified || parsed.BaseType is null) && row.Kind == "unique"
+            && !row.Name.Equals(parsed.Name, StringComparison.OrdinalIgnoreCase))
+            p.Add(new("loot", Loc.T($"Unidentified {parsed.Name}: shown is the most valuable unique on this base, {row.Name}; the other candidates are listed under matches. Identify it and paste it again.",
+                $"Неопознанный {parsed.Name}: показан самый ценный уникальный предмет на этой базе, {row.Name}; остальные варианты — в списке совпадений. Опознайте его и вставьте снова."), "warn"));
+
         // 2. As a drop (Loot page).
         if (loot is not null)
             p.Add(new("loot", Loc.T($"As a drop: {loot.Note}", $"Как дроп: {loot.Note}"), loot.Verdict is "sell" or "keep" ? "good" : "info"));
@@ -322,6 +366,11 @@ public sealed partial class PlayerApi
             if (read.Signals.Count > 0)
                 p.Add(new("loot", Loc.T($"What counts on it: {string.Join(", ", read.Signals)}.", $"Что в нём ценно: {string.Join(", ", read.Signals)}."),
                     read.Decision is Decision.Sell or Decision.Check ? "good" : "info"));
+            if (parsed.Rolls.Count > 0)
+                p.Add(new("loot", read.Tiers.Count > 0
+                    ? Loc.T($"Modifier tiers on this base (T1 = best): {string.Join("; ", read.Tiers)}.", $"Тиры свойств на этой базе (T1 — лучший): {string.Join("; ", read.Tiers)}.")
+                    : Loc.T($"No modifier in a good tier: the best is {parsed.Rolls.MinBy(r => r.Tier)!.Label} {parsed.Rolls.MinBy(r => r.Tier)!.Line}.",
+                        $"Ни одного свойства хорошего тира: лучшее — {parsed.Rolls.MinBy(r => r.Tier)!.Label} {parsed.Rolls.MinBy(r => r.Tier)!.Line}."), "info"));
             else if (parsed.Mods.Count == 0 && !parsed.Unidentified && parsed.WaystoneTier is null)
                 p.Add(new("loot", Loc.T("No modifiers read: paste the item itself (Ctrl+C in game) to have its modifiers judged.",
                     "Свойства не прочитаны: вставьте сам предмет (Ctrl+C в игре), чтобы оценить его свойства."), "warn"));
@@ -336,8 +385,10 @@ public sealed partial class PlayerApi
             var priced = parsed?.Corrupted == true && loot is not null ? loot.ValueDiv : price;
             var liq = row.Liquidity is { Length: > 0 } l ? $" · {l}" : "";
             var stack = stackValue is { } sv ? Loc.T($" · your stack of {parsed!.StackSize:0} ≈ {Loot.Price(sv, ex)}", $" · ваша стопка из {parsed!.StackSize:0} ≈ {Loot.Price(sv, ex)}") : "";
+            stack += FullStack(parsed, priced, ex);
             p.Add(new("price", Loc.T($"Worth ≈ {Loot.Price(priced, ex)} each{liq}{stack}. Prices: {basis}.",
                 $"Стоит ≈ {Loot.Price(priced, ex)} за штуку{liq}{stack}. Цены: {basis}."), "info"));
+            if (Flow(market) is { } flow) p.Add(new("price", flow, "info"));
         }
         else if (row.Kind is "base" or "other")
             p.Add(new("price", Loc.T("No documented price feed for bases or rares: check the trade site before listing.",

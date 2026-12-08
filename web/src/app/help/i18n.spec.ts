@@ -9,6 +9,8 @@ import { RESEARCH_PAGES_EN, RESEARCH_TERMS_EN } from './pages/research';
 import { RESEARCH_PAGES_RU, RESEARCH_TERMS_RU } from './pages/research.ru';
 import { SETUP_PAGES_EN, SETUP_TERMS_EN } from './pages/setup';
 import { SETUP_PAGES_RU, SETUP_TERMS_RU } from './pages/setup.ru';
+import { TOOLS_EN } from './tools';
+import { TOOLS_RU } from './tools.ru';
 
 /**
  * The Russian help is a sibling of the English one and must have the same shape: the tours, "Show me" buttons and
@@ -85,4 +87,23 @@ describe('help translations', () => {
       });
     });
   }
+
+  describe('tools guide', () => {
+    it('has the same tools, links, routes and list lengths', () => {
+      expect(TOOLS_RU.tools.map((x) => [x.key, x.url])).toEqual(TOOLS_EN.tools.map((x) => [x.key, x.url]));
+      expect(TOOLS_RU.who.map((x) => x.route)).toEqual(TOOLS_EN.who.map((x) => x.route));
+      expect(TOOLS_RU.here.map((x) => x.route)).toEqual(TOOLS_EN.here.map((x) => x.route));
+      expect([TOOLS_RU.filter.length, TOOLS_RU.hotkeys.length]).toEqual([TOOLS_EN.filter.length, TOOLS_EN.hotkeys.length]);
+      TOOLS_EN.tools.forEach((e, i) => {
+        const r = TOOLS_RU.tools[i];
+        expect([r.install.length, r.firstRun.length, r.features.length, r.tips.length], e.key)
+          .toEqual([e.install.length, e.firstRun.length, e.features.length, e.tips.length]);
+        expect(r.features.map((f) => f.keys === undefined), `${e.key}: keys`).toEqual(e.features.map((f) => f.keys === undefined));
+      });
+    });
+
+    it('leaves no Russian text empty', () => {
+      for (const [path, s] of strings(TOOLS_RU, 'tools')) expect(s.trim(), path).not.toBe('');
+    });
+  });
 });

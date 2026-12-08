@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { glossaryList } from '../help/glossary';
 import type { PageHelp } from '../help/help.types';
 import { GROUPS, PAGES } from '../help/registry';
+import { TOOLS } from '../help/tools';
 import { TourService } from '../help/tour';
 import { matchesAll, searchTerms } from '../core/search';
 import { RU, dict, plural } from '../core/i18n';
@@ -110,6 +111,9 @@ const T = dict({
     openToday: 'Open Today', startHere: 'Start here', everyPage: 'Every page', features: 'Features', glossary: 'Glossary',
     onThisPage: 'On this page:', routine: 'Your routine', whichPage: 'Which page answers my question', decisions: 'Decisions from data',
     moving: 'Moving around', trust: 'How far to trust it',
+    tools: 'Tools next to this site', toolsWho: 'Who answers what', toolsHere: 'Already on this site (from the overlays)',
+    platform: 'Runs on', useFor: 'Use it for', install: 'Install', firstRun: 'First run', toolFeatures: 'Features and keys', tips: 'Tips',
+    download: 'Download', question: 'Question', answer: 'Use',
     whichPageQ: 'Which page answers my question?', iWant: 'I want to know…', goTo: 'Go to', lookAt: 'Look at',
     decisionsLead: 'What to do when the site shows you a signal. The default answer, when nothing clears the bar, is: keep Divines and play.',
     whenSee: 'When you see', doThis: 'Do this', where: 'Where',
@@ -124,6 +128,9 @@ const T = dict({
     openToday: 'Открыть «Сегодня»', startHere: 'С чего начать', everyPage: 'Все страницы', features: 'Возможности', glossary: 'Глоссарий',
     onThisPage: 'На этой странице:', routine: 'Ваш распорядок', whichPage: 'Какая страница отвечает на мой вопрос', decisions: 'Решения по данным',
     moving: 'Навигация', trust: 'Насколько этому верить',
+    tools: 'Инструменты рядом с сайтом', toolsWho: 'Кто на что отвечает', toolsHere: 'Уже на этом сайте (из оверлеев)',
+    platform: 'Работает на', useFor: 'Для чего', install: 'Установка', firstRun: 'Первый запуск', toolFeatures: 'Возможности и клавиши', tips: 'Советы',
+    download: 'Скачать', question: 'Вопрос', answer: 'Что использовать',
     whichPageQ: 'Какая страница отвечает на мой вопрос?', iWant: 'Я хочу знать…', goTo: 'Куда', lookAt: 'Куда смотреть',
     decisionsLead: 'Что делать, когда сайт показывает сигнал. Ответ по умолчанию, когда ничто не проходит порог: держите Divine и играйте.',
     whenSee: 'Когда видите', doThis: 'Сделайте', where: 'Где',
@@ -190,6 +197,14 @@ const T = dict({
     .nav-tips { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px 18px; }
     .nav-tips div { line-height: 1.5; }
     .nav-tips b { color: var(--accent); }
+    .tools { display: grid; gap: 10px; margin: 14px 0; }
+    .tool { border: 1px solid var(--border); border-radius: 4px; background: var(--panel); padding: 10px 14px; }
+    .tool summary { cursor: pointer; line-height: 1.5; }
+    .tool .tname { font: 600 1rem var(--display); color: var(--heading); margin-right: 8px; }
+    .tool h4 { margin: 10px 0 4px; color: var(--accent); font-size: .8125rem; }
+    .tool ol, .tool ul { margin: 0; padding-left: 18px; line-height: 1.5; }
+    .tool .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+    .tool kbd { font: .6875rem var(--mono); color: var(--ex); }
     .gl { columns: 2 380px; column-gap: 24px; }
     .gl div { break-inside: avoid; margin-bottom: 8px; line-height: 1.45; }
     .gl b { color: var(--accent); }
@@ -214,6 +229,7 @@ const T = dict({
         <a href="#start">{{ t.startHere }}</a>
         <a href="#pages">{{ t.everyPage }}</a>
         <a href="#features">{{ t.features }}</a>
+        <a href="#tools">{{ t.tools }}</a>
         <a href="#glossary">{{ t.glossary }}</a>
       </div>
     </section>
@@ -221,7 +237,7 @@ const T = dict({
     <div class="toc muted">
       {{ t.onThisPage }} <a href="#start">{{ t.startHere }}</a> · <a href="#routine">{{ t.routine }}</a> · <a href="#questions">{{ t.whichPage }}</a>
       · <a href="#decisions">{{ t.decisions }}</a> · <a href="#moving">{{ t.moving }}</a> · <a href="#pages">{{ t.everyPage }}</a>
-      · <a href="#features">{{ t.features }}</a> · <a href="#trust">{{ t.trust }}</a> · <a href="#glossary">{{ t.glossary }}</a>
+      · <a href="#features">{{ t.features }}</a> · <a href="#tools">{{ t.tools }}</a> · <a href="#trust">{{ t.trust }}</a> · <a href="#glossary">{{ t.glossary }}</a>
     </div>
 
     <section class="panel" id="start">
@@ -438,6 +454,52 @@ const T = dict({
       </div>
     </section>
 
+    <section class="panel" id="tools" style="margin-top: 16px">
+      <h2 class="big">{{ t.tools }}</h2>
+      <p>{{ tools.intro }}</p>
+      <h3>{{ t.toolsWho }}</h3>
+      <table class="grid">
+        <thead><tr><th>{{ t.question }}</th><th>{{ t.answer }}</th></tr></thead>
+        <tbody>
+          @for (w of tools.who; track $index) {
+            <tr><td class="q">{{ w.q }}</td><td>@if (w.route) { <a [routerLink]="w.route">{{ w.use }}</a> } @else { {{ w.use }} }</td></tr>
+          }
+        </tbody>
+      </table>
+      <h3>{{ t.toolsHere }}</h3>
+      <div class="nav-tips">
+        @for (h of tools.here; track $index) { <div><a [routerLink]="h.route"><b>{{ h.name }}</b></a>: {{ h.text }}</div> }
+      </div>
+      <div class="tools">
+        @for (g of tools.tools; track g.key) {
+          <details class="tool" [id]="'tool-' + g.key">
+            <summary><span class="tname">{{ g.name }}</span> <span class="muted">{{ g.tagline }}</span></summary>
+            <p><b>{{ t.platform }}:</b> {{ g.platform }} · <a [href]="g.url" target="_blank" rel="noopener">{{ t.download }}</a></p>
+            <p><b>{{ t.useFor }}:</b> {{ g.useFor }}</p>
+            <div class="cols">
+              <div><h4>{{ t.install }}</h4><ol>@for (x of g.install; track $index) { <li>{{ x }}</li> }</ol></div>
+              <div><h4>{{ t.firstRun }}</h4><ol>@for (x of g.firstRun; track $index) { <li>{{ x }}</li> }</ol></div>
+            </div>
+            <h4>{{ t.toolFeatures }}</h4>
+            <table class="grid">
+              <tbody>
+                @for (f of g.features; track $index) {
+                  <tr><td class="q">{{ f.name }}@if (f.keys) { <br /><kbd>{{ f.keys }}</kbd> }</td><td>{{ f.text }}</td></tr>
+                }
+              </tbody>
+            </table>
+            <h4>{{ t.tips }}</h4>
+            <ul>@for (x of g.tips; track $index) { <li>{{ x }}</li> }</ul>
+          </details>
+        }
+      </div>
+      <h3>{{ tools.filterTitle }}</h3>
+      <ul>@for (x of tools.filter; track $index) { <li>{{ x }}</li> }</ul>
+      <h3>{{ tools.hotkeysTitle }}</h3>
+      <ul>@for (x of tools.hotkeys; track $index) { <li>{{ x }}</li> }</ul>
+      <p class="muted">{{ tools.rules }}</p>
+    </section>
+
     <section class="panel" id="trust" style="margin-top: 16px">
       <h2 class="big">{{ t.trust }}</h2>
       @if (ru) {
@@ -485,6 +547,7 @@ export class HelpPage {
   protected readonly questions = QUESTIONS;
   protected readonly decisions = DECISIONS;
   protected readonly features = FEATURES;
+  protected readonly tools = TOOLS;
   protected readonly q = signal('');
   private readonly all = glossaryList();
   protected readonly terms = computed(() => {

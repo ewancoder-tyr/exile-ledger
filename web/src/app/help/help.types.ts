@@ -60,3 +60,41 @@ export interface Term {
   /** How to use it: what a high or low value means for a decision. */
   use?: string;
 }
+
+/** One feature of an outside tool: what it is, the keys or menu that open it, and how to use it well. */
+export interface ToolFeature {
+  name: string;
+  keys?: string;
+  text: string;
+}
+
+/** A community tool used next to this site (an overlay): what it is for and how to start with it. */
+export interface ToolGuide {
+  key: string;
+  name: string;
+  url: string;
+  /** Where it runs. */
+  platform: string;
+  tagline: string;
+  /** When to reach for it instead of this site. */
+  useFor: string;
+  install: readonly string[];
+  firstRun: readonly string[];
+  features: readonly ToolFeature[];
+  tips: readonly string[];
+}
+
+/** The "Tools next to this site" section of the Help page. */
+export interface ToolsHelp {
+  intro: string;
+  /** Question → which tool or page answers it. `route` links to a page of this site when it is the answer. */
+  who: readonly { q: string; use: string; route?: string }[];
+  /** Features of these tools that now live on this site. */
+  here: readonly { name: string; text: string; route: string }[];
+  tools: readonly ToolGuide[];
+  filterTitle: string;
+  filter: readonly string[];
+  hotkeysTitle: string;
+  hotkeys: readonly string[];
+  rules: string;
+}

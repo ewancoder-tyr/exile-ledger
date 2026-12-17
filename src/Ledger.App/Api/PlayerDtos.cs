@@ -27,12 +27,22 @@ public sealed record RulesDto(int MinLeagues, double MinAgree, double HoldMove, 
 /// <param name="CustomSpan">The context bar picked the span (not now → your horizon).</param>
 /// <param name="Thresholds">The rules in force on every page (profile plus the context bar's overrides).</param>
 /// <param name="Defaults">The built-in rules (and the profile's sell bar), for "reset".</param>
+/// <param name="Unit">What every page counts and judges in: "div" or "ex" (<see cref="Ledger.Core.Unit"/>). DTO fields named "…Div" are in
+/// it, their "…Ex" partners in the other one; <paramref name="ExPerDiv"/> is always the real rate.</param>
+/// <param name="UnitPerDiv">Units per Divine (1, or the Exalted rate): turns the Div-based liquidity rule into the unit.</param>
 /// <param name="LeaguePicked">The context bar picked the league (not the profile's).</param>
 public sealed record ContextDto(
     ProfileDto Profile, LeagueDto? League, string LeagueName, bool Pending, long? Start, double AgeDays, string PhaseLabel,
     string? Horizon, double? HorizonDay, double? ExPerDiv, long? AsOf, long ServerTime,
     int? DataLeagueId, int FromPhase, int? ToPhase, string SpanLabel, bool CustomSpan,
-    DecideThresholdsDto Thresholds, DecideThresholdsDto Defaults, IReadOnlyList<PhaseDto> Phases, bool LeaguePicked);
+    DecideThresholdsDto Thresholds, DecideThresholdsDto Defaults, IReadOnlyList<PhaseDto> Phases, bool LeaguePicked,
+    string Unit, double UnitPerDiv, double? ChaosPerDiv = null);
+
+public static class ContextDtoExtensions
+{
+    /// <summary>The live anchor rates of the context's league.</summary>
+    public static Core.Rates Rates(this ContextDto d) => new(d.ExPerDiv, d.ChaosPerDiv);
+}
 
 // ---- Holdings ----
 
@@ -175,10 +185,13 @@ public sealed record CaveatDto(int Id, int? ItemId, string? ItemName, string? Un
 public sealed record AuthConfigDto(string? GoogleClientId, bool AuthDisabled);
 public sealed record GoogleSignInDto(string Credential, string? Label);
 /// <param name="Lang">The account's stored language ("en" or "ru"); null when nobody is signed in.</param>
-public sealed record MeDto(bool SignedIn, string? Name, bool AuthDisabled, string? Lang);
+/// <param name="Unit">The currency the account counts in ("div" or "ex"); null when nobody is signed in.</param>
+public sealed record MeDto(bool SignedIn, string? Name, bool AuthDisabled, string? Lang, string? Unit);
 
 /// <summary>The account's language for Telegram and push messages: "en" or "ru".</summary>
 public sealed record LangDto(string Lang);
+/// <summary>The currency the account's Telegram and push messages count in: "div" or "ex".</summary>
+public sealed record UnitDto(string Unit);
 public sealed record SessionDto(int Id, string Label, long CreatedAt, long LastSeenAt, bool Current);
 /// <param name="Available">False when the server runs no bot.</param>
 public sealed record TelegramStatusDto(bool Available, string? BotUsername, bool Linked);
@@ -245,7 +258,10 @@ public sealed record LootRuleDto(string AppliesTo, string Rule, string Verdict, 
 public sealed record DecideDto(
     ContextDto Context, string From, string To, string? Horizon, double? DivVsBasket, double MinSellDiv, double ExPerDiv,
     string PriceLeague, string PriceBasis, string Summary, IReadOnlyList<DecideCountDto> Counts, IReadOnlyList<DecideRowDto> Rows,
-    IReadOnlyList<LootRuleDto> Rules, DecideThresholdsDto Thresholds, DecideThresholdsDto Defaults);
+    IReadOnlyList<LootRuleDto> Rules, DecideThresholdsDto Thresholds, DecideThresholdsDto Defaults, double? ChaosPerDiv = null)
+{
+    public Core.Rates Rates() => new(ExPerDiv, ChaosPerDiv);
+}
 
 /// <summary>The Decide thresholds: the sell bar in Exalted, past leagues needed, agreement share, and the rise and fall
 /// (fractions) that count. <c>Defaults</c> carries the values a reset goes back to (the sell bar from the profile).</summary>

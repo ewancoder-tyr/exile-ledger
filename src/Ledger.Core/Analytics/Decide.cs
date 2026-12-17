@@ -43,9 +43,10 @@ public sealed record Asset(
 /// <param name="Rules">The thresholds; <see cref="DecideRules.Default"/> unless the player moved them.</param>
 /// <param name="StoreName">The name of <paramref name="StoreKey"/>'s asset, for the Divine's reason.</param>
 public sealed record DecideInput(int FromPhase, int TargetPhase, double? DivVsBasket, double MinSellDiv, double ExPerDiv, string DivineKey, string? StoreKey,
-    DecideRules? Rules = null, string? StoreName = null)
+    DecideRules? Rules = null, string? StoreName = null, double? ChaosPerDiv = null)
 {
     public DecideRules R => Rules ?? DecideRules.Default;
+    public Rates Rates => new(ExPerDiv, ChaosPerDiv);
 }
 
 /// <summary>The thresholds behind the verdicts, shared by every page (one set, kept in the player's profile). Players can
@@ -150,11 +151,24 @@ public static class Decide
 
         if (a.Fixed is { } f) return Base(a, f, prior, peak, input, D);
 
+        if (a.Key == input.DivineKey && !Unit.IsDiv)
+        {
+            // Exalted (or Chaos) is what a new character counts in, not a place to save: say so instead of calling it the safe default.
+            var loses = input.DivVsBasket is { } pb && pb <= -r.FallMove;
+            var drift = input.DivVsBasket is { } db
+                ? Loc.T($" {Unit.Plural} usually {(db < 0 ? "lose" : "gain")} {Math.Abs(db):P0} of purchasing power over {span}.",
+                    $" {Unit.One} обычно {(db < 0 ? "теряет" : "прибавляет")} {Math.Abs(db):P0} покупательной способности за период {span}.")
+                : "";
+            var into = input.StoreKey is null ? "" : Loc.T($" What you want to save held value better in {input.StoreName ?? "another liquid item"}, in every past league.",
+                $" То, что хотите сохранить, надёжнее держать в {input.StoreName ?? "другом ликвидном предмете"}: он был лучше в каждой прошлой лиге.");
+            return D(loses ? Decision.SellNow : Decision.Store, Loc.T($"The currency you count in: keep what you will spend soon.{drift}{into}",
+                $"Валюта, в которой вы считаете: держите столько, сколько скоро потратите.{drift}{into}"));
+        }
         if (a.Key == input.DivineKey)
         {
             var inflation = input.DivVsBasket is { } dvb
-                ? Loc.T($" Divines usually {(dvb < 0 ? "lose" : "gain")} {Math.Abs(dvb):P0} of purchasing power over {span}.",
-                    $" Divine обычно {(dvb < 0 ? "теряет" : "прибавляет")} {Math.Abs(dvb):P0} покупательной способности за период {span}.")
+                ? Loc.T($" {Unit.Plural} usually {(dvb < 0 ? "lose" : "gain")} {Math.Abs(dvb):P0} of purchasing power over {span}.",
+                    $" {Unit.One} обычно {(dvb < 0 ? "теряет" : "прибавляет")} {Math.Abs(dvb):P0} покупательной способности за период {span}.")
                 : "";
             return D(Decision.Store, input.StoreKey is null
                 ? Loc.T($"Keep your wealth here between trades: nothing liquid held value better in past leagues.{inflation}",
@@ -164,8 +178,8 @@ public static class Decide
         }
         if (a.Key == input.StoreKey)
         {
-            return D(Decision.Store, Loc.T($"Held value better than Divines in every past league after costs ({span}). Keep at most a fifth of your wealth in one item.",
-                    $"Сохранял стоимость лучше Divine в каждой прошлой лиге после издержек ({span}). Держите в одном предмете не больше пятой части капитала."),
+            return D(Decision.Store, Loc.T($"Held value better than {Unit.Plural} in every past league after costs ({span}). Keep at most a fifth of your wealth in one item.",
+                    $"Сохранял стоимость лучше {Unit.One} в каждой прошлой лиге после издержек ({span}). Держите в одном предмете не больше пятой части капитала."),
                     peak.move is null ? null : peak.phase, peak.move?.Median);
         }
 
@@ -174,8 +188,8 @@ public static class Decide
                 $"Цене нельзя доверять ({a.Suspect}): проверьте сайт торговли вручную, прежде чем продавать или покупать."));
         if (a.PriceDiv is not { } price || price <= 0)
             return D(Decision.Check, Loc.T("No current price: check by hand.", "Нет текущей цены: проверьте вручную.") + (prior is { } np && np.Agree >= r.MinAgree
-                ? Loc.T($" Past leagues: usually {Pct(np.Median)} in Divines by {Lifecycle.Phases[input.TargetPhase].Label} ({np.N} leagues).",
-                    $" Прошлые лиги: обычно {Pct(np.Median)} в Divine к фазе «{Lifecycle.Phases[input.TargetPhase].Label}» ({np.N} {Lg(np.N)}).")
+                ? Loc.T($" Past leagues: usually {Pct(np.Median)} in {Unit.Plural} by {Lifecycle.Phases[input.TargetPhase].Label} ({np.N} leagues).",
+                    $" Прошлые лиги: обычно {Pct(np.Median)} в {Unit.One} к фазе «{Lifecycle.Phases[input.TargetPhase].Label}» ({np.N} {Lg(np.N)}).")
                 : ""));
 
         var net = prior is null ? double.NaN : (1 + prior.Median) * (1 - StoreOfValue.SwitchCost) - 1;
@@ -185,7 +199,7 @@ public static class Decide
         var peaksEarlier = !rises && peak.move is not null && peak.phase < input.TargetPhase && peakNet >= r.HoldMove;
         var falls = prior is not null && prior.Agree >= r.MinAgree && prior.Median <= -r.FallMove;
         var cheap = price < input.MinSellDiv;
-        var priceText = Loot.Price(price, input.ExPerDiv);
+        var priceText = Loot.Price(price, input.Rates);
 
         // Currency is traded in stacks: a cheap unit only means "don't trade single ones", unless the history has a clear call.
         if (cheap && !(rises || peaksEarlier) && (a.Kind != AssetKind.Currency || !(falls || a.Anchor)))
@@ -200,10 +214,13 @@ public static class Decide
                 ? (peak.phase, peak.move.Median)
                 : rises ? (input.TargetPhase, prior!.Median) : (peak.phase, peak.move!.Median);
             var at = Lifecycle.Phases[sellPhase].Label;
-            var basis = Loc.T($"past leagues: {Pct(sellMove)} in Divines by {at}", $"прошлые лиги: {Pct(sellMove)} в Divine к фазе «{at}»") +
+            var basis = Loc.T($"past leagues: {Pct(sellMove)} in {Unit.Plural} by {at}", $"прошлые лиги: {Pct(sellMove)} в {Unit.One} к фазе «{at}»") +
                         (prior is not null ? Loc.T($" ({prior.N} leagues, worst {Pct(prior.Lo)} by the horizon)", $" ({prior.N} {Lg(prior.N)}, худшая {Pct(prior.Lo)} к горизонту)") : "");
+            if (rises && worstNet > 0 && a.Liquid && !a.StaleHistory && a.Anchor && !Unit.IsDiv)
+                return D(Decision.Buy, Loc.T($"Turn spare {Unit.Plural} into it at ≈ {priceText}: it usually holds value better; {basis}.",
+                    $"Обменивайте на него лишние {Unit.One} по ≈ {priceText}: обычно он лучше сохраняет стоимость; {basis}."), sellPhase, sellMove);
             if (rises && worstNet > 0 && a.Liquid && !a.StaleHistory)
-                return D(Decision.Buy, Loc.T($"Buy with Divines at ≈ {priceText}, sell around {at}; {basis}.", $"Купите за Divine по ≈ {priceText}, продайте в фазе «{at}»; {basis}."), sellPhase, sellMove);
+                return D(Decision.Buy, Loc.T($"Buy with {Unit.Plural} at ≈ {priceText}, sell around {at}; {basis}.", $"Купите за {Unit.One} по ≈ {priceText}, продайте в фазе «{at}»; {basis}."), sellPhase, sellMove);
             var why = a.StaleHistory ? Loc.T(" A patch changed it, so not a buy.", " Его изменил патч, поэтому не покупка.")
                 : rises && !(worstNet > 0) ? Loc.T(" Not every league agreed, so not a buy.", " Не все лиги согласны, поэтому не покупка.") : "";
             return D(Decision.SellLater, Loc.T($"Keep it, sell around {at}; {basis}.{why}", $"Оставьте, продайте в фазе «{at}»; {basis}.{why}"), sellPhase, sellMove);
@@ -211,16 +228,16 @@ public static class Decide
 
         if (falls)
             return D(Decision.SellNow, a.Anchor || cheap
-                ? Loc.T($"Convert spare ones to Divines now{(cheap ? " (in bulk)" : "")}: usually {Pct(prior!.Median)} against Divines by {Lifecycle.Phases[input.TargetPhase].Label} ({prior.N} leagues).",
-                    $"Обменяйте лишние на Divine сейчас{(cheap ? " (оптом)" : "")}: обычно {Pct(prior!.Median)} относительно Divine к фазе «{Lifecycle.Phases[input.TargetPhase].Label}» ({prior.N} {Lg(prior.N)}).")
-                : Loc.T($"Sell now at ≈ {priceText}: usually {Pct(prior!.Median)} in Divines by {Lifecycle.Phases[input.TargetPhase].Label} ({prior.N} leagues, best {Pct(prior.Hi)}).",
-                    $"Продайте сейчас по ≈ {priceText}: обычно {Pct(prior!.Median)} в Divine к фазе «{Lifecycle.Phases[input.TargetPhase].Label}» ({prior.N} {Lg(prior.N)}, лучшая {Pct(prior.Hi)})."));
+                ? Loc.T($"Convert spare ones to {Unit.Plural} now{(cheap ? " (in bulk)" : "")}: usually {Pct(prior!.Median)} against {Unit.Plural} by {Lifecycle.Phases[input.TargetPhase].Label} ({prior.N} leagues).",
+                    $"Обменяйте лишние на {Unit.One} сейчас{(cheap ? " (оптом)" : "")}: обычно {Pct(prior!.Median)} относительно {Unit.One} к фазе «{Lifecycle.Phases[input.TargetPhase].Label}» ({prior.N} {Lg(prior.N)}).")
+                : Loc.T($"Sell now at ≈ {priceText}: usually {Pct(prior!.Median)} in {Unit.Plural} by {Lifecycle.Phases[input.TargetPhase].Label} ({prior.N} leagues, best {Pct(prior.Hi)}).",
+                    $"Продайте сейчас по ≈ {priceText}: обычно {Pct(prior!.Median)} в {Unit.One} к фазе «{Lifecycle.Phases[input.TargetPhase].Label}» ({prior.N} {Lg(prior.N)}, лучшая {Pct(prior.Hi)})."));
 
         return D(Decision.Sell, prior is null
-            ? Loc.T($"Worth ≈ {priceText}; no usable history. Sell when convenient and hold Divines.",
-                $"Стоит ≈ {priceText}; пригодной истории нет. Продайте, когда удобно, и держите Divine.")
-            : Loc.T($"Worth ≈ {priceText}; no clear edge over Divines ({Pct(prior.Median)} median, leagues split). Sell when convenient.",
-                $"Стоит ≈ {priceText}; явного преимущества над Divine нет (медиана {Pct(prior.Median)}, лиги расходятся). Продайте, когда удобно."));
+            ? Loc.T($"Worth ≈ {priceText}; no usable history. Sell when convenient and hold {Unit.Plural}.",
+                $"Стоит ≈ {priceText}; пригодной истории нет. Продайте, когда удобно, и держите {Unit.One}.")
+            : Loc.T($"Worth ≈ {priceText}; no clear edge over {Unit.Plural} ({Pct(prior.Median)} median, leagues split). Sell when convenient.",
+                $"Стоит ≈ {priceText}; явного преимущества над {Unit.One} нет (медиана {Pct(prior.Median)}, лиги расходятся). Продайте, когда удобно."));
     }
 
     /// <summary>A wanted non-unique base: no price of its own, so the verdict is about timing, from how bases of its class
@@ -232,8 +249,8 @@ public static class Decide
         if (prior is null) return d(f.Decision, Loc.T($"{f.Reason} No history for this class, so no reason to hold: sell when you find it.",
             $"{f.Reason} Истории по этому классу нет, держать незачем: продайте, когда найдёте."), null, null);
         var to = Lifecycle.Phases[input.TargetPhase].Label;
-        var basis = Loc.T($"{BaseLifecycle.Source}: {Pct(prior.Median)} in Divines by {to} (worst {Pct(prior.Lo)}, best {Pct(prior.Hi)}, {prior.Agree:P0} of leagues agree)",
-            $"{BaseLifecycle.Source}: {Pct(prior.Median)} в Divine к фазе «{to}» (худшая {Pct(prior.Lo)}, лучшая {Pct(prior.Hi)}, согласны {prior.Agree:P0} лиг)");
+        var basis = Loc.T($"{BaseLifecycle.Source}: {Pct(prior.Median)} in {Unit.Plural} by {to} (worst {Pct(prior.Lo)}, best {Pct(prior.Hi)}, {prior.Agree:P0} of leagues agree)",
+            $"{BaseLifecycle.Source}: {Pct(prior.Median)} в {Unit.One} к фазе «{to}» (худшая {Pct(prior.Lo)}, лучшая {Pct(prior.Hi)}, согласны {prior.Agree:P0} лиг)");
         var net = (1 + prior.Median) * (1 - StoreOfValue.SwitchCost) - 1;
         if (prior.Agree >= r.MinAgree && net >= r.HoldMove)
             return d(Decision.SellLater, Loc.T($"{f.Reason} Holding pays: keep it and sell around {to}; {basis}.",

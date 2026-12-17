@@ -36,7 +36,7 @@ public sealed class CxTailWorker(CxIngestor ingestor, Deriver deriver, Ledger.Ap
                     await Step("advice", async () => await player.RecordAdviceAsync(ct), n => $"{n} picks", ct);
                     // Past leagues barely change, so the backtest is rerun once a day (a few seconds).
                     var last = (await sync.GetAsync("backtest", ct))?.LastSuccess;
-                    if (last is null || time.GetUtcNow().UtcDateTime - last.Value > TimeSpan.FromHours(24))
+                    if (last is null || time.GetUtcNow().UtcDateTime - last.Value > TimeSpan.FromHours(24) || await backtest.MissingUnitAsync(ct))
                         await Step("backtest", async () => { await backtest.RunAsync(ct); return 0; }, _ => null, ct);
                 }
 

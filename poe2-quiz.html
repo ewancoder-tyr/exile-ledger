@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Какое Восхождение PoE2 тебе зайдёт? (1.0)</title>
+<style>
+  :root {
+    --bg: #0d0b09; --panel: #17130f; --panel2: #1f1a14; --line: #3a2f22;
+    --gold: #c9a45c; --gold2: #e8cf96; --text: #e6dccb; --muted: #9a8c76; --red: #b5442f;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    min-height: 100vh; color: var(--text);
+    background: radial-gradient(ellipse at top, #2a1d12 0%, var(--bg) 60%) fixed;
+    font: 17px/1.5 Georgia, "Times New Roman", serif;
+    display: flex; justify-content: center; padding: 24px 14px 60px;
+  }
+  .wrap { width: 100%; max-width: 680px; }
+  h1, h2, h3 { font-weight: normal; letter-spacing: .04em; color: var(--gold2); margin: 0 0 .4em; }
+  h1 { font-size: 30px; text-align: center; text-transform: uppercase; }
+  .sub { text-align: center; color: var(--muted); margin-bottom: 26px; }
+  .card {
+    background: linear-gradient(var(--panel2), var(--panel));
+    border: 1px solid var(--line); border-radius: 6px; padding: 26px 24px;
+    box-shadow: 0 0 0 1px #000, 0 10px 40px rgba(0,0,0,.6), inset 0 1px 0 rgba(232,207,150,.06);
+    position: relative;
+  }
+  .card::before, .card::after {
+    content: "◆"; position: absolute; top: -9px; color: var(--gold); font-size: 13px;
+  }
+  .card::before { left: 18px; } .card::after { right: 18px; }
+  .progress { height: 4px; background: #000; border-radius: 2px; margin-bottom: 18px; overflow: hidden; }
+  .progress i { display: block; height: 100%; background: linear-gradient(90deg, #7a5a24, var(--gold2)); width: 0; transition: width .3s; }
+  .qnum { color: var(--muted); font-size: 14px; text-transform: uppercase; letter-spacing: .12em; }
+  .qtext { font-size: 22px; margin: 6px 0 20px; color: var(--text); }
+  .opts { display: grid; gap: 10px; position: relative; }
+  button {
+    font: inherit; color: var(--text); cursor: pointer; text-align: left;
+    background: #110e0b; border: 1px solid var(--line); border-radius: 4px; padding: 12px 16px;
+    transition: border-color .15s, background .15s, transform .1s;
+  }
+  button:hover { border-color: var(--gold); background: #1c1610; }
+  button:active { transform: scale(.99); }
+  .big {
+    display: block; margin: 22px auto 0; text-align: center; text-transform: uppercase; letter-spacing: .1em;
+    color: #1a1208; background: linear-gradient(#e8cf96, #b38a43); border-color: #e8cf96; padding: 13px 30px;
+  }
+  .big:hover { background: linear-gradient(#f3dfae, #c39a50); }
+  .ghost { text-align: center; background: transparent; }
+  .reaction {
+    margin-top: 18px; padding: 12px 14px; border-left: 3px solid var(--red);
+    background: rgba(181,68,47,.08); color: #f0c9b8; font-style: italic; display: none;
+  }
+  .runaway { position: relative; transition: left .18s, top .18s; }
+  .result-name { font-size: 36px; text-align: center; margin: 4px 0 0; color: var(--gold2); }
+  .result-class { text-align: center; color: var(--muted); margin-bottom: 18px; text-transform: uppercase; letter-spacing: .12em; font-size: 14px; }
+  .sigil { text-align: center; font-size: 54px; line-height: 1; margin-bottom: 6px; filter: drop-shadow(0 0 12px rgba(201,164,92,.5)); }
+  .block { margin: 14px 0; }
+  .block b { color: var(--gold); font-weight: normal; text-transform: uppercase; letter-spacing: .08em; font-size: 13px; display: block; }
+  .roast { color: #f0c9b8; }
+  .bars { margin-top: 10px; }
+  .bar { display: grid; grid-template-columns: 1fr 60px; gap: 8px; align-items: center; margin: 6px 0; font-size: 15px; }
+  .bar .track { position: relative; height: 22px; background: #0a0806; border: 1px solid var(--line); border-radius: 3px; overflow: hidden; }
+  .bar .fill { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #5c4219, #a8823f); }
+  .bar .lbl { position: relative; padding: 0 8px; line-height: 22px; white-space: nowrap; }
+  .bar .pct { text-align: right; color: var(--muted); }
+  .bar { cursor: pointer; grid-template-columns: 34px 1fr 52px; }
+  .bar .n { color: var(--muted); text-align: right; }
+  .bar.top .fill { background: linear-gradient(90deg, #8a6420, #e8cf96); }
+  .bar.top .lbl { color: #fff3d6; font-weight: bold; text-shadow: 0 1px 2px #000, 0 0 4px #000; }
+  .bar.bottom .fill { background: linear-gradient(90deg, #5a1d12, #b5442f); }
+  .bar.bottom .lbl::after { content: "  · даже не пробуй"; color: #f0c9b8; font-style: italic; font-size: 13px; }
+  .detail { display: none; margin: -2px 0 10px 42px; padding: 10px 12px; font-size: 15px; background: #0f0c09; border: 1px solid var(--line); border-radius: 3px; }
+  .detail.on { display: block; }
+  .detail i { color: var(--muted); }
+  .why { margin: 6px 0; padding-left: 20px; }
+  .why li { margin: 3px 0; }
+  .share { color: var(--gold); white-space: nowrap; }
+  .tr { color: var(--muted); font-size: 13px; }
+  .whyhead { margin-top: 10px; color: var(--gold); text-transform: uppercase; letter-spacing: .08em; font-size: 12px; }
+  .close { margin: 14px 0; padding: 12px 14px; border: 1px solid var(--gold); border-radius: 4px; background: rgba(201,164,92,.08); }
+  .close b { display: block; color: var(--gold2); font-weight: normal; text-transform: uppercase; letter-spacing: .08em; font-size: 13px; }
+  .close strong { color: var(--gold2); font-weight: normal; }
+  .hint { color: var(--muted); font-size: 13px; text-transform: none; letter-spacing: 0; }
+  .meter { text-align: center; margin: 18px 0 4px; padding: 12px; border: 1px dashed var(--red); border-radius: 4px; }
+  .meter .v { font-size: 30px; color: var(--red); }
+  .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  .row button { text-align: center; }
+  footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 26px; line-height: 1.6; }
+  .hidden { display: none; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--gold2); color: #1a1208; padding: 8px 16px; border-radius: 4px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.on { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Какое Восхождение тебе зайдёт</h1>
+  <div class="sub">Path of Exile 2 · версия 1.0 · все 26 Восхождений, 10 классов, включая Дуэлянта и Тень</div>
+
+  <!-- start -->
+  <div class="card" id="start">
+    <h2>Добро пожаловать, ссыльный</h2>
+    <p>Ответь честно на вопросы, и мы скажем, каким Восхождением ты будешь играть до третьего акта, а потом пересоздашься, потому что «билд не тот».</p>
+    <p>Часть вопросов на результат не влияет вообще. Они здесь, чтобы тебя унизить. Отвечай честно.</p>
+    <button class="big" id="go">Начать страдать</button>
+  </div>
+
+  <!-- quiz -->
+  <div class="card hidden" id="quiz">
+    <div class="progress"><i id="bar"></i></div>
+    <div class="qnum" id="qnum"></div>
+    <div class="qtext" id="qtext"></div>
+    <div class="opts" id="opts"></div>
+    <div class="reaction" id="reaction"></div>
+    <button class="big hidden" id="next">Дальше</button>
+  </div>
+
+  <!-- result -->
+  <div class="card hidden" id="result"></div>
+
+  <footer>
+    Фанатский квиз для друзей. Не связан с Grinding Gear Games и не одобрен ими.<br>
+    Восхождения и изменения 1.0 взяты из пересказов патчноутов 1.0.0. Если что-то поменяли в хотфиксе, это не мы.
+  </footer>
+</div>
+<div class="toast" id="toast">Скопировано</div>
+
+<script>
+"use strict";
+
+// ---------- Ascendancies: profile = trait weights 0..3 ----------
+const ASC = [
+  { id:"titan", name:"Titan", cls:"Воин (Warrior)", sigil:"🗿",
+    p:{melee:3, slam:3, tank:3, simple:2},
+    desc:"Огромный, бронированный, бьёт по земле так, что карта трясётся. Никакой тактики: подошёл, ударил, все умерли.",
+    patch:"В 1.0 бафнули: Earthbreaker даёт 35% шанс на дополнительный Aftershock от слэмов (было 25%).",
+    roast:"Тебе дали самую простую кнопку в игре, и ты всё равно умрёшь, потому что не увернулся от того, что видно с орбиты." },
+  { id:"warbringer", name:"Warbringer", cls:"Воин (Warrior)", sigil:"📯",
+    p:{warcry:3, slam:2, melee:1, support:1},
+    desc:"Орёт варкраями, ставит тотемы, ломает броню врагам и призывает предков в помощь.",
+    patch:"В 1.0 получил бафы.",
+    roast:"Твой билд это крик. Как и твоя личная жизнь." },
+  { id:"smith", name:"Smith of Kitava", cls:"Воин (Warrior)", sigil:"🔨",
+    p:{forge:3, fire:2, tank:2, gear:2, melee:1},
+    desc:"Кузнец: огонь, броня и бонусы от собственной экипировки. Для тех, кто любит ковыряться в шмотках.",
+    patch:"В 1.0 получил бафы.",
+    roast:"Будешь три часа крафтить нагрудник и наденешь его на персонажа, которого удалишь завтра." },
+  { id:"infernalist", name:"Infernalist", cls:"Ведьма (Witch)", sigil:"🔥",
+    p:{fire:3, demon:3, minion:2, caster:2, chaos:1},
+    desc:"Огонь, демоническая форма и адская гончая. Для тех, кто хочет гореть и чтобы горели все вокруг.",
+    patch:"В 1.0 переработана: Pyromantic Pact изменён, появился Vassal of K'Tash (демон, кастующий твои заклинания) и Loyal Pack (+2 гончие). Гончая больше не считается компаньоном.",
+    roast:"Ты в реальной жизни тоже всё сжигаешь: мосты, ужин, отношения." },
+  { id:"bloodmage", name:"Blood Mage", cls:"Ведьма (Witch)", sigil:"🩸",
+    p:{blood:3, caster:3, glass:2, complex:1},
+    desc:"Кастует за жизнь вместо маны, пьёт кровь врагов и живёт на грани.",
+    patch:"В 1.0 серьёзная переработка: Dominion of Blood, Exsanguinate вместо Blood Barbs, Blood Reservoir вместо Sanguine Tides; Gore Spike убран.",
+    roast:"Платить здоровьем за удовольствие… Так ты и в жизни делаешь, судя по твоему режиму сна." },
+  { id:"lich", name:"Lich", cls:"Ведьма (Witch)", sigil:"💀",
+    p:{undead:3, chaos:2, caster:2, dot:1, complex:1},
+    desc:"Хаос, проклятия, энергетический щит и вечная немёртвость. Есть ещё вариант Abyssal Lich.",
+    patch:"В 1.0 по сути без функциональных изменений.",
+    roast:"Ты и так выглядишь как мертвец после ночной сессии, теперь это лор." },
+  { id:"invoker", name:"Invoker", cls:"Монах (Monk)", sigil:"🌀",
+    p:{staff:3, storm:2, speed:1, caster:1, martial:1},
+    desc:"Посох, стихии, медитация и много движения. Монк, который бьёт молнией через палку.",
+    patch:"В 1.0 получил бафы.",
+    roast:"Медитируешь, просветляешься, а потом всё равно орёшь на тиммейтов в дискорде." },
+  { id:"acolyte", name:"Acolyte of Chayula", cls:"Монах (Monk)", sigil:"🌑",
+    p:{dark:3, chaos:2, martial:1, complex:2},
+    desc:"Тьма, хаос и Breach. Очень странный монах для очень странных людей.",
+    patch:"В 1.0 переработан (новые узлы, Inner Turmoil убран). Пересказы патча путают его с Disciple of Varashta, так что проверь в игре.",
+    roast:"Ты выбрал тьму не потому, что это круто, а потому что у тебя дома не работает лампочка третий месяц." },
+  { id:"martial", name:"Martial Artist", cls:"Монах (Monk)", sigil:"👊",
+    p:{fists:3, martial:2, melee:2, speed:1},
+    desc:"Голые кулаки, скорость и комбо. Зачем оружие, если есть руки.",
+    patch:"В 1.0 понерфлен: нет зарядов силы в Hollow Form, перчатки Way of the Stone слабее.",
+    roast:"Ты дерёшься голыми руками, потому что лут продал вендору, не посмотрев." },
+  { id:"tactician", name:"Tactician", cls:"Наёмник (Mercenary)", sigil:"🚩",
+    p:{banner:3, ranged:2, support:2, complex:1},
+    desc:"Арбалет, знамёна, тактика и командование. Стратег на поле боя.",
+    patch:"В 1.0 хранит вдвое больше Glory.",
+    roast:"Ты планируешь тактику на бой, а потом бежишь в пачку мобов с криком «ЛИРОЙ»." },
+  { id:"witchhunter", name:"Witchhunter", cls:"Наёмник (Mercenary)", sigil:"⚔️",
+    p:{cull:3, ranged:2, tank:1, simple:1},
+    desc:"Арбалет, казнь врагов на низком здоровье и защита Sorcery Ward.",
+    patch:"В 1.0 понерфлен: Sorcery Ward ограничен 5 000 (было 32 000). Добро пожаловать в мир смертных.",
+    roast:"Охотишься на ведьм, а сам в чате жалуешься, что игра слишком сложная." },
+  { id:"gemling", name:"Gemling Legionnaire", cls:"Наёмник (Mercenary)", sigil:"💎",
+    p:{gems:3, complex:3, ranged:1, gear:1},
+    desc:"Камни в теле, бонусы от качества гемов и атрибутов. Оптимизатор до мозга костей.",
+    patch:"В 1.0 понерфлен: бонусы от качества в Advanced Thaumaturgy изменены у 78 умений, в основном вниз.",
+    roast:"У тебя таблица в Excel для геммов, но нет таблицы для оплаты коммуналки." },
+  { id:"stormweaver", name:"Stormweaver", cls:"Волшебница (Sorceress)", sigil:"⚡",
+    p:{storm:3, caster:3, fire:1, dot:1},
+    desc:"Молнии, холод и штормы прямо под ногами врагов. Классический стихийный маг.",
+    patch:"Посохи в 1.0 дают +4 к уровню заклинаний вместо +6, так что магам стало чуть больнее.",
+    roast:"Ты маг, у которого нет ни одной защиты. Тебя убьёт крыса первого акта." },
+  { id:"chrono", name:"Chronomancer", cls:"Волшебница (Sorceress)", sigil:"⏳",
+    p:{time:3, caster:2, complex:3},
+    desc:"Магия времени: перемотка, замедление, хитрые механики. Для тех, кто любит думать.",
+    patch:"В 1.0 серьёзных изменений не замечено.",
+    roast:"Перемотать время можешь, а вернуть часы, потраченные на эту игру, — нет." },
+  { id:"disciple", name:"Disciple of Varashta", cls:"Волшебница (Sorceress)", sigil:"🏜️",
+    p:{sand:3, minion:2, caster:2, storm:1},
+    desc:"Джинны, песок и пустыня. Призывай духов и командуй ими.",
+    patch:"В 1.0 один из умений Disciple масштабируется иначе; часть пересказов приписывает ему изменения Acolyte.",
+    roast:"Джинн исполнит три желания, и ни одно из них не будет «научиться уворачиваться»." },
+  { id:"amazon", name:"Amazon", cls:"Охотница (Huntress)", sigil:"🗡️",
+    p:{spear:3, speed:2, glass:2, melee:1, ranged:1},
+    desc:"Копьё, точность, криты, ближний и дальний бой одновременно.",
+    patch:"В 1.0 серьёзных изменений не замечено.",
+    roast:"Метаешь копьё точно в цель. Жаль, что в жизни ты так в дедлайны не попадаешь." },
+  { id:"ritualist", name:"Ritualist", cls:"Охотница (Huntress)", sigil:"🕯️",
+    p:{ritual:3, blood:2, gear:1, flask:1, ranged:1},
+    desc:"Кровавые ритуалы, жертвы и лишнее кольцо. Для любителей обвешаться шмотом.",
+    patch:"В 1.0 переработан Blood Boil (теперь на Corrupted Blood).",
+    roast:"Лишний слот под кольцо, а ни одного слота под здравый смысл." },
+  { id:"spiritwalker", name:"Spirit Walker", cls:"Охотница (Huntress)", sigil:"🐺",
+    p:{companion:3, nature:3, ranged:1, minion:1},
+    desc:"Приручает зверей и сражается вместе с ними. Дух природы с ручным зоопарком.",
+    patch:"В 1.0 изменено приручение и добавлены два новых зверя-компаньона.",
+    roast:"Зверь тебя слушается. Единственное существо в мире, которое тебя слушается." },
+  { id:"deadeye", name:"Deadeye", cls:"Следопыт (Ranger)", sigil:"🏹",
+    p:{ranged:3, speed:3, glass:2, simple:1},
+    desc:"Лук, снаряды, метки и бешеная скорость. Пролетаешь карту, не останавливаясь.",
+    patch:"В 1.0 только поправлены формулировки, функционально без изменений.",
+    roast:"Лучник с Tailwind бегает быстрее всех. Особенно от ответственности." },
+  { id:"pathfinder", name:"Pathfinder", cls:"Следопыт (Ranger)", sigil:"🧪",
+    p:{flask:3, dot:3, speed:2, ranged:1, chaos:1},
+    desc:"Яды, флаконы и мобильность. Химик, который травит всё живое.",
+    patch:"В 1.0 получил бафы.",
+    roast:"Пьёшь флаконы как не в себя. Как и по пятницам." },
+  { id:"oracle", name:"Oracle", cls:"Друид (Druid)", sigil:"🔮",
+    p:{fate:3, nature:2, complex:2, caster:1},
+    desc:"Видит будущее, играет с судьбой и альтернативными путями развития.",
+    patch:"В 1.0 изменены цифры Forced Outcome и First Sting.",
+    roast:"Видишь будущее и всё равно не увидел, что этот билд не взлетит." },
+  { id:"shaman", name:"Shaman", cls:"Друид (Druid)", sigil:"🐻",
+    p:{shape:3, nature:2, storm:1},
+    desc:"Превращения в зверей, ярость и стихии природы.",
+    patch:"В 1.0 серьёзных изменений не замечено.",
+    roast:"Превращаешься в медведя. Твоя девушка говорит, что ты и без этого так выглядишь по утрам." },
+  { id:"assassin", name:"Assassin", cls:"Тень (Shadow) · НОВЫЙ КЛАСС", sigil:"🗡",
+    p:{stealth:3, glass:2, dot:1, dark:1},
+    desc:"Новый класс 1.0. Убийства из невидимости, тьма, яды и бонусы за серию убийств.",
+    patch:"Новинка 1.0: кинжалы, стелс, Darkness, Prospero's Coins с уникальных боссов.",
+    roast:"Скрытный убийца. Так скрытный, что тебя не зовут ни в одну пати." },
+  { id:"infiltrator", name:"Infiltrator", cls:"Тень (Shadow) · НОВЫЙ КЛАСС", sigil:"⚙️",
+    p:{trap:3, stealth:1, dot:1, complex:2, gear:1},
+    desc:"Новый класс 1.0. Вор и мастер ловушек: яды, украденные гаджеты и тотем, который взрывает все ловушки вокруг.",
+    patch:"Новинка 1.0: Izaro's Prototype — тотем, который каждые 2 секунды подрывает ловушки рядом.",
+    roast:"Расставил ловушки и ждёшь. Как в жизни: ничего не делаешь и ждёшь, что всё само случится." },
+  { id:"knight", name:"Knight", cls:"Дуэлянт (Duelist) · НОВЫЙ КЛАСС", sigil:"🛡️",
+    p:{castle:3, companion:2, support:1, tank:1, melee:1},
+    desc:"Новый класс 1.0. Командир с оруженосцем, боевыми знамёнами и атакой на колеснице.",
+    patch:"Новинка 1.0: Squire-компаньон, ресурсы Glory и Valour, таран на колеснице.",
+    roast:"Тебе нужен оруженосец, потому что сам ты даже вещи из инвентаря разложить не можешь." },
+  { id:"master", name:"Master-at-Arms", cls:"Дуэлянт (Duelist) · НОВЫЙ КЛАСС", sigil:"🤺",
+    p:{weapons:3, complex:2, melee:1, ranged:1, fire:1, storm:1},
+    desc:"Новый класс 1.0. Владеет любым оружием: третий набор оружия и метательный удар огнём, холодом или молнией.",
+    patch:"Новинка 1.0: показан 10 декабря, третий сет оружия.",
+    roast:"Три набора оружия, потому что ты так и не смог выбрать. Как с меню в ресторане." },
+];
+
+// ---------- Questions ----------
+// t: trait deltas; roast questions have no t and carry a reaction instead
+const Q = [
+  { q:"Как ты предпочитаешь убивать?", a:[
+    ["В лицо. Железом.", {melee:3, slam:1}],
+    ["Издалека. Пусть сначала дойдут.", {ranged:3}],
+    ["Заклинаниями. Я же умный.", {caster:3}],
+    ["Пусть за меня работают другие.", {minion:3, companion:2}],
+  ]},
+  { roast:true, q:"Ты долбоеб?", a:[
+    ["Да", "Честность — уже половина билда. Уважаем."],
+    ["Нет", "Ну-ну. Мы это проверим в конце."],
+    ["Не знаю", "Если не знаешь — значит да."],
+    ["Спроси у моей мамы", "Спросили. Она плакала."],
+  ]},
+  { q:"Сколько раз за карту ты готов умереть?", a:[
+    ["Ноль. Я танк, об меня ломаются боссы.", {tank:3}],
+    ["Один-два, нормально.", {speed:1, support:1}],
+    ["Умираю, но и всё вокруг умирает за полсекунды.", {glass:3, speed:1}],
+    ["Я не умираю, я тактически отступаю.", {ranged:2, speed:1}],
+  ]},
+  { q:"Любимая стихия?", a:[
+    ["Огонь. Пусть всё горит.", {fire:3, demon:1}],
+    ["Молния и лёд.", {storm:3}],
+    ["Хаос, яд, гниль.", {chaos:2, dot:2}],
+    ["Кровь. Своя и чужая.", {blood:3}],
+    ["Какие стихии? Я бью палкой.", {melee:2, martial:1, simple:1}],
+  ]},
+  { q:"Насколько сложным должен быть билд?", a:[
+    ["Нажал кнопку — всё умерло.", {simple:3}],
+    ["Немного подумать можно.", {complex:1, support:1}],
+    ["Хочу таблицу в Excel на 40 вкладок.", {complex:3, gems:1}],
+    ["Чтобы никто не понял, как это работает. Включая меня.", {complex:3, chaos:1, time:1}],
+  ]},
+  { q:"Тебе предлагают тёмную сделку. Что берёшь?", a:[
+    ["Силу демонов. Гореть так гореть.", {demon:3, fire:1}],
+    ["Магию крови. Плачу своей жизнью.", {blood:3}],
+    ["Бессмертие нежити.", {undead:3, chaos:1}],
+    ["Древний ритуал с жертвоприношением.", {ritual:3, blood:1}],
+    ["Никаких сделок, я честный парень.", {simple:2, tank:1}],
+  ]},
+  { roast:true, q:"Сколько раз ты продал вендору что-то дорогое, не посмотрев?", a:[
+    ["Ни разу, я всё проверяю", "Врёшь. У тебя даже фильтр лута стоит с 2024 года."],
+    ["Пару раз", "«Пару» — это сколько? Десять? Двадцать?"],
+    ["Я не знаю, что дорогое, а что нет", "Поэтому ты и бедный."],
+    ["Вендор — мой лучший друг", "Вендор тоже так считает. Он купил себе дом на твои Divine."],
+  ]},
+  { q:"Твой питомец мечты?", a:[
+    ["Волк, медведь или любая зверюга.", {companion:3, nature:2}],
+    ["Армия демонов и мертвецов.", {minion:3, demon:1}],
+    ["Оруженосец, который носит мне меч.", {companion:2, support:2}],
+    ["Джинн из лампы.", {sand:3, minion:1}],
+    ["Никаких питомцев. Я одинокий волк.", {glass:1, speed:1}],
+  ]},
+  { q:"Как ты двигаешься по карте?", a:[
+    ["Ношусь как ужаленный, лут подберу потом. Наверное.", {speed:3}],
+    ["Медленно, но каждый удар — землетрясение.", {slam:3, tank:1}],
+    ["Стою на месте, а всё вокруг горит и гниёт.", {dot:2, caster:1, support:1}],
+    ["Подкрадываюсь в тени.", {stealth:3}],
+    ["На четырёх лапах, в облике зверя.", {shape:3, nature:1}],
+  ]},
+  { q:"Выбирай оружие.", a:[
+    ["Двуручная дубина размером с холодильник.", {slam:3, melee:2}],
+    ["Лук или арбалет.", {ranged:3}],
+    ["Посох.", {staff:3, martial:1}],
+    ["Голые кулаки.", {fists:3, martial:1}],
+    ["Копьё.", {spear:3}],
+    ["Кинжалы и ловушки.", {stealth:2, trap:2}],
+    ["Всё сразу. Я не определился.", {weapons:3}],
+  ]},
+  { q:"Что в ближнем бою кайфовее всего?", a:[
+    ["Огромный удар по земле, и всё вокруг трескается.", {slam:3}],
+    ["Боевой клич, от которого враги трясутся.", {warcry:3}],
+    ["Раскалённый молот прямо из кузницы.", {forge:3, fire:1}],
+    ["Быстрые комбо, чтобы враг не успел моргнуть.", {fists:2, speed:1, martial:1}],
+    ["Влететь в толпу на колеснице.", {castle:3, companion:1}],
+    ["Ближний бой? Я стою в другом конце карты.", {ranged:2}],
+  ]},
+  { roast:true, q:"Сколько часов ты сидел в дереве пассивок, прежде чем открыть гайд на ютубе?", a:[
+    ["Я сразу открыл гайд", "Самый честный ответ. Мозг сэкономлен."],
+    ["Часа два", "Два часа, чтобы потом всё равно скопировать чужое дерево. Эффективно."],
+    ["Я сам придумал билд!", "И он работает только до второго акта, да?"],
+    ["Дерево пассивок? Это где кружочки?", "Да, это где кружочки. Ты гений."],
+  ]},
+  { q:"Кто ты в пати?", a:[
+    ["Танк, который всех прикрывает.", {tank:3, support:1}],
+    ["Тот, кто орёт варкраи и ставит тотемы.", {warcry:3, support:1}],
+    ["Тот, кто ставит знамёна и командует.", {banner:3, support:1, castle:1}],
+    ["Делаю весь урон и ни за что не отвечаю.", {glass:2, caster:1}],
+    ["Молча лутаю всё, что упало.", {gear:3}],
+    ["Я играю соло, люди — зло.", {companion:1, minion:1}],
+  ]},
+  { q:"Что тебе интереснее всего в прокачке?", a:[
+    ["Крафтить шмот самому.", {gear:3}],
+    ["Оптимизировать камни умений.", {gems:3, complex:1}],
+    ["Ставить ловушки и смотреть, как враги в них лезут.", {trap:3}],
+    ["Пить флаконы и обвешиваться чармами.", {flask:3}],
+    ["Просто бить. Прокачка — для ботаников.", {simple:2, melee:1}],
+  ]},
+  { q:"Тебе дали арбалет. Что делаешь?", a:[
+    ["Добиваю тех, у кого мало здоровья. Без жалости.", {cull:3, ranged:1}],
+    ["Ставлю знамя и раздаю приказы.", {banner:3, support:1}],
+    ["Вставляю в себя все камни, что есть в инвентаре.", {gems:3, complex:1}],
+    ["Меняю на лук. Мне нужна скорость.", {ranged:2, speed:2}],
+    ["Бросаю его в врага и беру следующее оружие.", {weapons:3}],
+  ]},
+  { roast:true, q:"Где ты будешь в первый день лиги?", a:[
+    ["На работе, делаю вид, что работаю", "Начальник видит твой второй монитор. Он тоже играет."],
+    ["Больничный уже оформлен", "Наконец-то настоящие приоритеты."],
+    ["Буду три часа стоять в очереди на логин", "Как обычно. Традиция."],
+    ["Я не играю, я смотрю стримы", "Тогда зачем ты проходишь этот квиз? Иди потрогай траву."],
+  ]},
+  { q:"Какой магией хочешь владеть?", a:[
+    ["Превращаться в зверя.", {shape:3, nature:2}],
+    ["Предсказывать будущее.", {fate:3, nature:1}],
+    ["Управлять временем.", {time:3}],
+    ["Стать демоном.", {demon:3, fire:1}],
+    ["Тьмой и пустотой.", {dark:3, chaos:1}],
+    ["Обычной: молния в лицо.", {storm:2, caster:1}],
+  ]},
+  { q:"Если бы ты был магом, то каким?", a:[
+    ["Классика: молнии, лёд, огненные шары.", {storm:3, caster:1}],
+    ["Тот, кто останавливает время.", {time:3, caster:1}],
+    ["Тот, кто зовёт джиннов из песка.", {sand:3, minion:1}],
+    ["Тот, кто видит будущее.", {fate:3}],
+    ["Тот, кто превращается в медведя. Это тоже магия.", {shape:3}],
+    ["Я не маг. Я бью.", {melee:2, simple:1}],
+  ]},
+  { q:"Как ты защищаешься?", a:[
+    ["Броня. Я как танк.", {tank:3, slam:1}],
+    ["Уклонение. Я как ниндзя.", {speed:2, stealth:1}],
+    ["Энергетический щит. Я как маг.", {caster:2, chaos:1}],
+    ["Кровь — моя защита.", {blood:2}],
+    ["Шкура медведя.", {shape:2, tank:1}],
+    ["Защита для слабаков.", {glass:3}],
+  ]},
+  { roast:true, q:"Твоя мама знает, сколько часов ты наиграл в Path of Exile?", a:[
+    ["Да, и она гордится", "Она не гордится. Она просто устала."],
+    ["Нет, и не узнает", "Мы уже отправили ей ссылку."],
+    ["Я наиграл немного, всего 3000 часов", "«Немного». Это четыре месяца жизни без сна."],
+    ["Мама, если ты это читаешь, это не я", "Это ты."],
+  ]},
+  { q:"Как ты убиваешь босса?", a:[
+    ["Встаю и бью в лицо, пока кто-то не упадёт.", {tank:2, melee:2}],
+    ["Метки, криты и ваншот.", {glass:2, ranged:1, spear:1}],
+    ["Яд и проклятия. Пусть медленно гниёт.", {dot:3, chaos:1}],
+    ["Пусть питомцы танкуют, я постою сзади.", {minion:2, companion:2}],
+    ["Меняю оружие каждые две секунды.", {weapons:3}],
+    ["Ору на него, пока он не сдохнет от стыда.", {warcry:3, slam:1}],
+  ]},
+  { q:"Природа или цивилизация?", a:[
+    ["Лес, звери, грибы.", {nature:3}],
+    ["Замки, рыцари, турниры.", {castle:3, banner:1}],
+    ["Пустыня и древние руины.", {sand:2, time:1}],
+    ["Подземелья, крипты, вечная тьма.", {dark:2, chaos:1}],
+    ["Кузница и раскалённый металл.", {forge:3, fire:1}],
+  ]},
+  { q:"Твой идеальный момент в бою?", a:[
+    ["Ваншот из невидимости. Враг даже не понял.", {stealth:3, glass:1}],
+    ["Враг сам зашёл в мою ловушку.", {trap:3}],
+    ["Выпил флакон и пролетел карту, отравив всех.", {flask:3, dot:1}],
+    ["Мой зверь порвал босса, пока я пил чай.", {companion:3, nature:1}],
+    ["Меня окружили, а мне всё равно.", {tank:3}],
+    ["Влетел с копьём, всех проколол, улетел.", {spear:3, speed:1}],
+  ]},
+  { roast:true, q:"Ты понимаешь, как на самом деле работает урон в этой игре?", a:[
+    ["Да, полностью", "Никто не понимает. Даже GGG."],
+    ["Частично", "«Частично» = «увидел большую цифру и обрадовался»."],
+    ["Нет", "Добро пожаловать в клуб из 99% игроков."],
+    ["Урон? Я просто жму кнопки", "Это и есть Path of Exile."],
+  ]},
+  { final:true, q:"Последний вопрос. Честно. Ты долбоеб?", a:[
+    ["Да", "Принято. Спасибо за честность."],
+    ["Да, но с хорошим билдом", "Это самая распространённая категория игроков. Добро пожаловать."],
+    ["Нет", null],
+  ]},
+];
+
+const TRAIT_RU = {
+  melee:"ближний бой", ranged:"дальний бой", caster:"заклинания", minion:"миньоны", companion:"компаньоны",
+  tank:"живучесть", glass:"стеклянная пушка", speed:"скорость", dot:"яды и урон со временем", fire:"огонь",
+  storm:"молния и холод", chaos:"хаос", blood:"кровь", nature:"природа", shape:"превращения", stealth:"скрытность",
+  trap:"ловушки", complex:"сложные механики", simple:"простота", gear:"шмот и крафт", gems:"камни умений",
+  support:"поддержка", slam:"слэмы", martial:"боевые искусства", spear:"копьё", weapons:"много оружия",
+  flask:"флаконы", time:"время", sand:"джинны и песок", demon:"демоны", fate:"судьба", warcry:"варкраи",
+  staff:"посох", dark:"тьма", fists:"кулаки", castle:"рыцарство", banner:"знамёна", forge:"кузница",
+  undead:"нежить", cull:"добивание", ritual:"ритуалы",
+};
+
+// ---------- State ----------
+let idx = 0, scores = {}, answers = [], selfOwn = 0, roastCount = 0, dodges = 0;
+const $ = id => document.getElementById(id);
+const realCount = Q.filter(q => !q.roast && !q.final).length;
+
+function show(id) {
+  for (const s of ["start","quiz","result"]) $(s).classList.toggle("hidden", s !== id);
+  window.scrollTo({top:0, behavior:"smooth"});
+}
+
+function render() {
+  const item = Q[idx];
+  $("bar").style.width = (idx / Q.length * 100) + "%";
+  $("qnum").textContent = `Вопрос ${idx+1} из ${Q.length}` + (item.roast || item.final ? " · на результат не влияет" : "");
+  $("qtext").textContent = item.q;
+  $("reaction").style.display = "none";
+  $("next").classList.add("hidden");
+  const box = $("opts"); box.innerHTML = "";
+  item.a.forEach((a, i) => {
+    const b = document.createElement("button");
+    b.textContent = a[0];
+    if (item.final && a[1] === null) {
+      b.classList.add("runaway");
+      const dodge = e => { if (dodges < 4) { e.preventDefault(); e.stopPropagation(); runAway(b); } };
+      b.addEventListener("mouseenter", dodge);
+      b.addEventListener("touchstart", dodge, {passive:false});
+    }
+    b.onclick = () => pick(i);
+    box.appendChild(b);
+  });
+}
+
+function runAway(b) {
+  dodges++;
+  const x = (Math.random() * 2 - 1) * 160, y = (Math.random() * 2 - 1) * 60;
+  b.style.left = x + "px"; b.style.top = y + "px";
+  const lines = ["Неа.", "Не так быстро.", "Кнопка с тобой не согласна.", "Последний шанс одуматься."];
+  b.textContent = lines[Math.min(dodges - 1, lines.length - 1)];
+}
+
+function pick(i) {
+  const item = Q[idx];
+  const ans = item.a[i];
+  if (item.roast || item.final) {
+    roastCount++;
+    if (i === 0 || (item.final && i === 1)) selfOwn++;
+    let text = ans[1];
+    if (item.final && ans[1] === null) {
+      text = "Ну ладно, ладно. Кнопка устала от тебя бегать. Засчитано как «да».";
+      selfOwn++;
+    }
+    for (const b of $("opts").children) b.disabled = true;
+    $("reaction").textContent = text;
+    $("reaction").style.display = "block";
+    $("next").classList.remove("hidden");
+    $("next").textContent = idx === Q.length - 1 ? "Узнать приговор" : "Дальше";
+    return;
+  }
+  for (const [k, v] of Object.entries(ans[1])) scores[k] = (scores[k] || 0) + v;
+  answers.push({ text: ans[0], t: ans[1] });
+  advance();
+}
+
+function advance() {
+  idx++;
+  if (idx >= Q.length) finish(); else render();
+}
+
+// most points each trait can collect, so rare signature traits weigh as much as common ones
+const MAXT = {};
+for (const q of Q) if (!q.roast && !q.final) {
+  const m = {};
+  for (const a of q.a) for (const [k, v] of Object.entries(a[1])) m[k] = Math.max(m[k] || 0, v);
+  for (const [k, v] of Object.entries(m)) MAXT[k] = (MAXT[k] || 0) + v;
+}
+
+function rank() {
+  return ASC.map(a => {
+    let dot = 0, norm = 0;
+    for (const [k, v] of Object.entries(a.p)) { dot += (scores[k] || 0) / Math.sqrt(MAXT[k]) * v; norm += v * v; }
+    return { a, s: dot / Math.sqrt(norm) + Math.random() * 0.01 };
+  }).sort((x, y) => y.s - x.s);
+}
+
+// how much each answer added to one ascendancy's score (same formula as rank)
+function contributions(a) {
+  const norm = Math.sqrt(Object.values(a.p).reduce((s, v) => s + v * v, 0));
+  const list = answers.map(x => {
+    let c = 0;
+    for (const [k, v] of Object.entries(x.t)) if (a.p[k]) c += v / Math.sqrt(MAXT[k]) * a.p[k];
+    return { text: x.text, c: c / norm, traits: Object.keys(x.t).filter(k => a.p[k]) };
+  }).filter(x => x.c > 0).sort((x, y) => y.c - x.c);
+  const total = list.reduce((s, x) => s + x.c, 0) || 1;
+  for (const x of list) x.share = Math.round(x.c / total * 100);
+  const missed = Object.keys(a.p).filter(k => !scores[k]).map(k => TRAIT_RU[k] || k);
+  return { list, missed };
+}
+
+function whyHtml(a, limit) {
+  const { list, missed } = contributions(a);
+  const rows = list.slice(0, limit).map(x =>
+    `<li>«${x.text}» <span class="share">+${x.share}%</span> <span class="tr">${x.traits.map(k => TRAIT_RU[k] || k).join(", ")}</span></li>`).join("");
+  const more = list.length > limit ? `<li class="tr">…и ещё ${list.length - limit} ответ(ов) понемногу</li>` : "";
+  return (rows ? `<ul class="why">${rows}${more}</ul>` : `<div class="tr">Ни один твой ответ сюда не попал.</div>`) +
+    (missed.length ? `<div class="tr">Мимо: ни один ответ не попал в «${missed.join("», «")}».</div>` : "");
+}
+
+const DIAG = [
+  [0,  "Подозрительно адекватен. Возможно, ты бот."],
+  [25, "Лёгкая степень. Лечится одним хорошим лутом."],
+  [50, "Средняя степень. Типичный игрок Path of Exile."],
+  [75, "Тяжёлая степень. Ты из тех, кто читает патчноуты вместо работы."],
+  [95, "Терминальная стадия. Медицина бессильна, только Divine Orb."],
+];
+
+function finish() {
+  const r = rank();
+  const top = r[0].a, worst = r[r.length - 1].a;
+  const max = r[0].s, min = r[r.length - 1].s, span = (max - min) || 1;
+  const second = r[1].a, closePct = Math.round(r[1].s / (max || 1) * 100), close = closePct >= 90;
+  const idiot = Math.min(100, Math.round(selfOwn / Math.max(1, roastCount) * 100 + 13));
+  const diag = DIAG.filter(d => idiot >= d[0]).pop()[1];
+  const bars = r.map((x, i) => {
+    const pct = Math.round((x.s - min) / span * 100);
+    const cls = i < 3 ? "top" : i >= r.length - 3 ? "bottom" : "";
+    return `<div class="bar ${cls}" data-i="${i}"><div class="n">${i + 1}.</div><div class="track"><div class="fill" style="width:${Math.max(2, pct)}%"></div><span class="lbl">${x.a.sigil} ${x.a.name}</span></div><div class="pct">${pct}%</div></div>
+      <div class="detail" id="d${i}"><i>${x.a.cls}</i><br>${x.a.desc}<br><i>1.0:</i> ${x.a.patch}<br><span class="roast">${x.a.roast}</span>
+        <div class="whyhead">Откуда очки</div>${whyHtml(x.a, 6)}</div>`;
+  }).join("");
+
+  $("result").innerHTML = `
+    <div class="sigil">${top.sigil}</div>
+    <div class="qnum" style="text-align:center">Тебе зайдёт</div>
+    <div class="result-name">${top.name}</div>
+    <div class="result-class">${top.cls}</div>
+    <div class="block"><b>Кто это</b>${top.desc}</div>
+    <div class="block"><b>Что изменилось в 1.0</b>${top.patch}</div>
+    <div class="block roast"><b>Правда о тебе</b>${top.roast}</div>
+    <div class="block"><b>Почему именно ${top.name}</b>${whyHtml(top, 4)}</div>
+    ${close ? `<div class="close"><b>Почти ничья</b>${second.sigil} <strong>${second.name}</strong> (${second.cls}) набрал ${closePct}% от очков ${top.name}. Разница в один ответ: прочитай оба описания ниже и выбери сам.</div>` : ""}
+    <div class="meter"><div class="qnum">Индекс долбоебизма</div><div class="v">${idiot}%</div><div>${diag}</div></div>
+    <div class="block roast"><b>Худшее для тебя</b>${worst.sigil} ${worst.name} (${worst.cls}). Ты будешь страдать на нём больше, чем от этого квиза.</div>
+    <div class="block"><b>Все 26 Восхождений: от самого крутого для тебя до худшего</b><span class="hint">Нажми на строку, чтобы прочитать, что это за Восхождение.</span><div class="bars">${bars}</div></div>
+    <div class="row" style="margin-top:20px">
+      <button id="share" class="big" style="margin:0">Скопировать результат</button>
+      <button id="again" class="ghost">Пройти заново</button>
+    </div>`;
+  $("share").onclick = () => {
+    const text = `Мне в квизе по PoE2 1.0 выпал ${top.name} (${top.cls}).\n` +
+      (close ? `Почти ничья с ${second.name} (${closePct}%).\n` : "") +
+      `Топ-3: ${r.slice(0, 3).map(x => x.a.name).join(", ")}. Худшее: ${worst.name}.\n` +
+      `Индекс долбоебизма: ${idiot}%. «${top.roast}»`;
+    const done = () => { $("toast").classList.add("on"); setTimeout(() => $("toast").classList.remove("on"), 1400); };
+    const fallback = () => {
+      const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta);
+      ta.select(); try { document.execCommand("copy"); done(); } catch (e) { prompt("Скопируй вручную:", text); }
+      ta.remove();
+    };
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
+  };
+  for (const el of document.querySelectorAll(".bar")) el.onclick = () => $("d" + el.dataset.i).classList.toggle("on");
+  $("again").onclick = reset;
+  show("result");
+}
+
+function reset() {
+  idx = 0; scores = {}; answers = []; selfOwn = 0; roastCount = 0; dodges = 0;
+  show("quiz"); render();
+}
+
+$("go").onclick = reset;
+$("next").onclick = advance;
+</script>
+</body>
+</html>

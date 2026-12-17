@@ -28,6 +28,16 @@ public static class LongTerm
     public const long Day = 86400;
     public static readonly int[] Horizons = [30, 90, 180, 365];
 
+    /// <summary>The same days counted in the current <see cref="Unit"/>: the Div, Ex and Chaos columns rotate into its roles
+    /// (yardstick, other, third) and traded value is converted at each day's rate, so every figure below is then against
+    /// holding that unit.</summary>
+    public static List<DailyObs> InUnit(IReadOnlyList<DailyObs> s) =>
+        s.Select(o =>
+        {
+            var (y, x, t) = Unit.Rotate(o.Div, o.Ex, o.Chaos);
+            return new DailyObs(o.Day, y, x, t, o.Div > 0 ? o.VolDiv * y / o.Div : 0);
+        }).ToList();
+
     public static ItemLongTerm Summary(IReadOnlyList<DailyObs> s)
     {
         var first = s[0];

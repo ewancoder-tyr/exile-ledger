@@ -210,7 +210,7 @@ public class LootTests
     public void Valuable_uniques_are_sold_to_players_cheap_ones_vendored_thin_ones_flagged()
     {
         var r = Loot.Classify([U("Mageblood", "Utility Belt", 145, 5000, 55), U("Junk", "Leather Belt", 0.001, 300, 10),
-            U("Odd", "Wide Belt", 7000, 2, 60)], PlayerProfile.Default, 400);
+            U("Odd", "Wide Belt", 7000, 2, 60)], PlayerProfile.Default, new Rates(400, null));
         Assert.Equal(LootVerdict.SellToPlayers, r.Single(e => e.Item.Name == "Mageblood").Verdict);
         Assert.Equal(LootVerdict.Vendor, r.Single(e => e.Item.Name == "Junk").Verdict);
         var odd = r.Single(e => e.Item.Name == "Odd");
@@ -244,13 +244,13 @@ public class LootTests
         var p = PlayerProfile.Default with { CharacterLevel = 20 };
         var r = Loot.Classify([U("Low", "Ring", 5, 100, 28), U("High", "Ring", 5, 100, 40),
             C(1, "Hinekora's Lock", "Currency", 70), C(2, "Regal Orb", "Currency", 5), C(3, "Omen of Light", "Omens", 1),
-            C(4, "Orb of Transmutation", "Currency", 1), C(5, "Fracturing Orb", "Currency", 1)], p, 400);
+            C(4, "Orb of Transmutation", "Currency", 1), C(5, "Fracturing Orb", "Currency", 1)], p, new Rates(400, null));
         Assert.Contains(r, e => e.Item.Name == "Low");
         Assert.DoesNotContain(r, e => e.Item.Name == "High");
         Assert.Equal(["Orb of Transmutation", "Regal Orb"], r.Where(e => e.Item.Kind == LootKind.Currency).Select(e => e.Item.Name).Order());
         // Without a level (price check, filter) nothing is left out.
         Assert.Equal(7, Loot.Classify(r.Select(e => e.Item).Concat([C(1, "Hinekora's Lock", "Currency", 70), C(3, "Omen of Light", "Omens", 1),
-            C(5, "Fracturing Orb", "Currency", 1), U("High", "Ring", 5, 100, 40)]), PlayerProfile.Default, 400).Count);
+            C(5, "Fracturing Orb", "Currency", 1), U("High", "Ring", 5, 100, 40)]), PlayerProfile.Default, new Rates(400, null)).Count);
     }
 
     [Theory]
@@ -274,7 +274,7 @@ public class LootTests
     {
         var rise = new LootCandidate(LootKind.Currency, 1, "Omen", null, "Omens", 0.5, null, 1, null, null, 0.8, "day 21", null);
         var cheap = new LootCandidate(LootKind.Currency, 2, "Transmute", null, "Currency", 0.0001, null, 1, null, null, null, null, null);
-        var r = Loot.Classify([rise, cheap], PlayerProfile.Default, 400);
+        var r = Loot.Classify([rise, cheap], PlayerProfile.Default, new Rates(400, null));
         Assert.Equal(LootVerdict.Keep, r.Single(e => e.Item.ItemId == 1).Verdict);
         Assert.Equal(LootVerdict.LowValue, r.Single(e => e.Item.ItemId == 2).Verdict);
     }
@@ -283,7 +283,7 @@ public class LootTests
     public void Filter_tiers_unique_bases_by_their_best_unique_and_keeps_the_base_filter_after()
     {
         var entries = Loot.Classify([U("Mageblood", "Utility Belt", 145, 5000, 55), U("Mid", "Heavy Belt", 1, 100, 30),
-            U("Small", "Chain Belt", 0.05, 100, 10), U("Junk", "Leather Belt", 0.001, 300, 10)], PlayerProfile.Default, 400);
+            U("Small", "Chain Belt", 0.05, 100, 10), U("Junk", "Leather Belt", 0.001, 300, 10)], PlayerProfile.Default, new Rates(400, null));
         var text = LootFilter.Generate(entries, PlayerProfile.Default, "Test", new DateTime(2026, 12, 11), "Show\n    Class \"Belts\"\n");
         var t1 = text.IndexOf("T1", StringComparison.Ordinal);
         var t2 = text.IndexOf("T2", StringComparison.Ordinal);
@@ -304,7 +304,7 @@ public class LootTests
     public void Campaign_tiers_beam_cheaper_drops_than_mapping_tiers()
     {
         // 0.3 Div: a sound and beam in the campaign, only a quiet label at level 85.
-        var entries = Loot.Classify([U("Find", "Chain Belt", 0.3, 100, 10)], PlayerProfile.Default, 400);
+        var entries = Loot.Classify([U("Find", "Chain Belt", 0.3, 100, 10)], PlayerProfile.Default, new Rates(400, null));
         string BlockOf(int? level)
         {
             var text = LootFilter.Generate(entries, PlayerProfile.Default, "Test", new DateTime(2026, 12, 11), null, null, level);
@@ -321,7 +321,7 @@ public class LootTests
     public void Corrupted_variants_do_not_tier_a_unique_base()
     {
         var corrupted = U("Voices (corrupted)", "Sapphire", 1389, 76, 0) with { Corrupted = true };
-        var entries = Loot.Classify([corrupted, U("Plain", "Sapphire", 0.1, 100, 0)], PlayerProfile.Default, 400);
+        var entries = Loot.Classify([corrupted, U("Plain", "Sapphire", 0.1, 100, 0)], PlayerProfile.Default, new Rates(400, null));
         var text = LootFilter.Generate(entries, PlayerProfile.Default, "Test", new DateTime(2026, 12, 11), null, "past leagues");
         Assert.Contains("# Prices: past leagues", text);
         Assert.DoesNotContain("T1", text);

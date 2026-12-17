@@ -5,6 +5,7 @@ import { ApiService } from '../api/api.service';
 import type { ContextDto, DecideThresholdsDto } from '../api/types';
 import { AuthService } from './auth.service';
 import { dict } from './i18n';
+import { IN_DIV, U, type AnchorRates } from './unit';
 
 /** The shared rules every page reads (the sell bar in Exalted plus the verdict thresholds). */
 export type Rules = DecideThresholdsDto;
@@ -19,7 +20,7 @@ const RULE_PARAM: Record<RuleKey, string> = {
 };
 
 type RuleText = Record<RuleKey, { label: string; tip: string }>;
-const RT = dict<RuleText & { divPerDay: (v: number) => string }>({
+const RT = dict<RuleText & { divPerDay: (v: number, unit: string) => string }>({
   en: {
     minSellEx: { label: 'Sell bar',
       tip: 'Worth less than this many Exalted and no clear rise ahead: vendor it. Also the loot lists\' and loot filter\'s highlight line. 0 switches the bar off.' },
@@ -27,11 +28,11 @@ const RT = dict<RuleText & { divPerDay: (v: number) => string }>({
       tip: 'History a verdict needs; fewer leagues means more verdicts and less certainty. In Focus mode, rows with fewer leagues are hidden.' },
     minAgree: { label: 'Leagues agreeing', tip: 'Share of past leagues that must move the same way as the median.' },
     holdMove: { label: 'Rise to hold for',
-      tip: 'Median rise in Divines by the end of the span, after the cost of selling later, that makes it a buy or a hold.' },
-    fallMove: { label: 'Fall to sell ahead of', tip: 'Median fall in Divines by the end of the span that makes it "sell now".' },
+      tip: 'Median rise in {Us} by the end of the span, after the cost of selling later, that makes it a buy or a hold.' },
+    fallMove: { label: 'Fall to sell ahead of', tip: 'Median fall in {Us} by the end of the span that makes it "sell now".' },
     minVolDiv: { label: 'Liquid from',
-      tip: 'Divines traded per day an exchange item needs to count as liquid: buyable and sellable in size. In Focus mode, thinner markets are hidden.' },
-    divPerDay: (v: number) => `${v} Div/day`,
+      tip: '{Us} traded per day an exchange item needs to count as liquid: buyable and sellable in size. In Focus mode, thinner markets are hidden.' },
+    divPerDay: (v: number, unit: string) => `${v} ${unit}/day`,
   },
   ru: {
     minSellEx: { label: 'Порог продажи',
@@ -40,12 +41,12 @@ const RT = dict<RuleText & { divPerDay: (v: number) => string }>({
       tip: 'Сколько истории нужно для вердикта: меньше лиг — больше вердиктов и меньше уверенности. В режиме «Фокус» строки с меньшим числом лиг скрыты.' },
     minAgree: { label: 'Согласных лиг', tip: 'Доля прошлых лиг, которые должны двигаться в ту же сторону, что и медиана.' },
     holdMove: { label: 'Рост, ради которого держать',
-      tip: 'Медианный рост в Divine к концу периода (после издержек на продажу позже), при котором предмет стоит купить или держать.' },
+      tip: 'Медианный рост в {U1} к концу периода (после издержек на продажу позже), при котором предмет стоит купить или держать.' },
     fallMove: { label: 'Падение, до которого продать',
-      tip: 'Медианное падение в Divine к концу периода, при котором вердикт — «Продать сейчас».' },
+      tip: 'Медианное падение в {U1} к концу периода, при котором вердикт — «Продать сейчас».' },
     minVolDiv: { label: 'Ликвиден от',
-      tip: 'Сколько Divine в день должно торговаться предметом биржи, чтобы он считался ликвидным: можно купить и продать в объёме. В режиме «Фокус» более тонкие рынки скрыты.' },
-    divPerDay: (v) => `${v} Div/день`,
+      tip: 'Сколько {U1} в день должно торговаться предметом биржи, чтобы он считался ликвидным: можно купить и продать в объёме. В режиме «Фокус» более тонкие рынки скрыты.' },
+    divPerDay: (v, unit) => `${v} ${unit}/день`,
   },
 });
 
@@ -59,8 +60,9 @@ export const RULES: readonly { key: RuleKey; label: string; min: number; max: nu
   { key: 'minVolDiv', ...RT.minVolDiv, min: 0, max: 500, step: 5, term: 'minLiq' },
 ];
 
-export function ruleText(key: RuleKey, v: number): string {
-  return key === 'minSellEx' ? `${v} Ex` : key === 'minLeagues' ? String(v) : key === 'minVolDiv' ? RT.divPerDay(v) : `${Math.round(v * 100)}%`;
+/** A rule's value in words. The liquidity line is stored in Div; give `perDiv` (ViewService.perDiv) to show it in the site's unit. */
+export function ruleText(key: RuleKey, v: number, perDiv?: number): string {
+  return key === 'minSellEx' ? `${v} Ex` : key === 'minLeagues' ? String(v) : key === 'minVolDiv' ? (perDiv === undefined ? RT.divPerDay(v, 'Div') : RT.divPerDay(Math.round(v * perDiv), U)) : `${Math.round(v * 100)}%`;
 }
 
 const KEY = { league: 'view.league', from: 'view.from', to: 'view.to', rules: 'view.rules', mode: 'view.mode', help: 'view.help' } as const;
@@ -117,6 +119,15 @@ export class ViewService {
     computation: (v, prev) => v ?? prev?.value ?? null,
   });
   readonly rules = computed<Rules | null>(() => this.ctx()?.thresholds ?? null);
+  /** Units per Divine: turns Div-based rules into the site's unit (1 when that is Div). */
+  readonly perDiv = computed(() => this.ctx()?.unitPerDiv ?? 1);
+  /** The liquidity line in the site's unit, as the API's volumes are. */
+  readonly minVol = computed(() => {
+    const v = (this.rules()?.minVolDiv ?? 0) * this.perDiv();
+    return IN_DIV ? v : Math.round(v);
+  });
+  /** The live anchor rates, for showing a value in all three currencies. */
+  readonly rates = computed<AnchorRates>(() => ({ exPerDiv: this.ctx()?.exPerDiv, chaosPerDiv: this.ctx()?.chaosPerDiv }));
   readonly defaults = computed<Rules | null>(() => this.ctx()?.defaults ?? null);
   /** Rules that differ from the defaults (for the "changed" marks and reset). */
   readonly changedRules = computed(() => {

@@ -222,6 +222,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/leagues/{leagueId}/exchange": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    leagueId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExchangeDto"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/leagues/{leagueId}/index/{name}": {
         parameters: {
             query?: never;
@@ -1892,6 +1936,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/unit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UnitDto"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": string;
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/sessions": {
         parameters: {
             query?: never;
@@ -2377,6 +2467,11 @@ export interface components {
             defaults: components["schemas"]["DecideThresholdsDto"];
             phases: components["schemas"]["PhaseDto"][];
             leaguePicked: boolean;
+            unit: string;
+            /** Format: double */
+            unitPerDiv: number;
+            /** Format: double */
+            chaosPerDiv?: null | number;
         };
         CurveDto: {
             series: string;
@@ -2444,6 +2539,8 @@ export interface components {
             rules: components["schemas"]["LootRuleDto"][];
             thresholds: components["schemas"]["DecideThresholdsDto"];
             defaults: components["schemas"]["DecideThresholdsDto"];
+            /** Format: double */
+            chaosPerDiv?: null | number;
         };
         DecideRowDto: {
             key: string;
@@ -2531,6 +2628,59 @@ export interface components {
             hiDiv: number;
             /** Format: double */
             agree: number;
+        };
+        ExchangeDto: {
+            league: components["schemas"]["LeagueDto"];
+            /** Format: int64 */
+            asOf: null | number;
+            rates: components["schemas"]["ExchangeRateDto"][];
+            rows: components["schemas"]["ExchangeRowDto"][];
+        };
+        ExchangeRateDto: {
+            from: string;
+            to: string;
+            /** Format: double */
+            value: null | number;
+            /** Format: double */
+            chg24h: null | number;
+            /** Format: double */
+            chg7d: null | number;
+        };
+        ExchangeRowDto: {
+            /** Format: int32 */
+            itemId: number;
+            name: string;
+            category: string;
+            icon: null | string;
+            anchor: boolean;
+            /** Format: double */
+            priceInDiv: number;
+            /** Format: double */
+            priceInEx: number;
+            /** Format: double */
+            priceInChaos: number;
+            /** Format: double */
+            chg24hInDiv: null | number;
+            /** Format: double */
+            chg24hInEx: null | number;
+            /** Format: double */
+            chg24hInChaos: null | number;
+            /** Format: double */
+            chg7dInDiv: null | number;
+            /** Format: double */
+            chg7dInEx: null | number;
+            /** Format: double */
+            chg7dInChaos: null | number;
+            /** Format: double */
+            traded24h: number;
+            /** Format: int64 */
+            units24h: number;
+            /** Format: int32 */
+            hoursTraded24h: number;
+            mainQuote: null | string;
+            /** Format: double */
+            mainQuoteShare: null | number;
+            spark: number[];
         };
         FilterLevelDto: {
             /** Format: int32 */
@@ -3048,6 +3198,7 @@ export interface components {
             name: null | string;
             authDisabled: boolean;
             lang: null | string;
+            unit: null | string;
         };
         MilestoneDto: {
             label: string;
@@ -3525,6 +3676,9 @@ export interface components {
             exPerDiv: number;
             items: components["schemas"]["UniqueRowDto"][];
             accuracy?: null | components["schemas"]["AccuracyDto"];
+        };
+        UnitDto: {
+            unit: string;
         };
         WatchDto: {
             /** Format: int32 */

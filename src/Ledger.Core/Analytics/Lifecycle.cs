@@ -9,14 +9,27 @@ public sealed record Phase(int Index, int FromDay, int? ToDay)
 
 /// <summary>An item's typical price within one phase of one league. <see cref="Suspect"/> says why the value is
 /// not trusted (too few traded hours, an isolated spike); suspect values are kept for display but left out of
-/// aggregates and moves.</summary>
-public readonly record struct PhaseValue(int Phase, double PriceDiv, double PriceEx, double VolDiv, int HoursTraded, string? Suspect = null);
+/// aggregates and moves.
+/// <para>The prices are in the roles of <see cref="Unit"/>: as stored, Div, Ex and Chaos; <see cref="InUnit"/> rotates them so that
+/// <see cref="PriceDiv"/> holds the yardstick, <see cref="PriceEx"/> the other unit and <see cref="PriceChaos"/> the third.</para></summary>
+public readonly record struct PhaseValue(int Phase, double PriceDiv, double PriceEx, double VolDiv, int HoursTraded, string? Suspect = null,
+    double PriceChaos = 0)
+{
+    /// <summary>This value with its prices in the current unit's roles (see <see cref="Unit.Rotate"/>). Volume stays in Divines.</summary>
+    public PhaseValue InUnit()
+    {
+        var (y, o, t) = Unit.Rotate(PriceDiv, PriceEx, PriceChaos);
+        return this with { PriceDiv = y, PriceEx = o, PriceChaos = t };
+    }
+}
 
 /// <summary>Across leagues: the item's level in a phase, as an index (100 = the item's own median over all phases of that league).</summary>
-public readonly record struct PhaseAggregate(int Phase, double MedianIndex, double LoIndex, double HiIndex, double MedianDiv, double MedianEx, int N);
+public readonly record struct PhaseAggregate(int Phase, double MedianIndex, double LoIndex, double HiIndex, double MedianDiv, double MedianEx, int N,
+    double MedianChaos = 0);
 
 /// <summary>Across leagues: the return from holding the item from one phase to a later one.</summary>
-public readonly record struct PhaseMove(int FromPhase, int ToPhase, double MedianDiv, double LoDiv, double HiDiv, double MedianEx, double LoEx, double HiEx, int N, double Agree, int Excluded = 0);
+public readonly record struct PhaseMove(int FromPhase, int ToPhase, double MedianDiv, double LoDiv, double HiDiv, double MedianEx, double LoEx, double HiEx, int N, double Agree, int Excluded = 0,
+    double AgreeEx = 0, double MedianChaos = 0, double LoChaos = 0, double HiChaos = 0, double AgreeChaos = 0);
 
 /// <summary>
 /// Item lifecycle by league age, from past leagues. Per league, each phase's price is the volume-weighted median of
@@ -43,7 +56,7 @@ public static class Lifecycle
     public static Phase PhaseOf(double day) => Phases.First(p => p.Contains(Math.Max(0, day)));
 
     /// <param name="series">Hourly observations of one item in one league, with league age in hours.</param>
-    public static List<PhaseValue> PhaseValues(IReadOnlyList<(double ageHours, double priceDiv, double priceEx, double volEx, double divEx)> series)
+    public static List<PhaseValue> PhaseValues(IReadOnlyList<(double ageHours, double priceDiv, double priceEx, double volEx, double divEx, double priceChaos)> series)
     {
         var result = new List<PhaseValue>();
         foreach (var p in Phases)
@@ -55,7 +68,8 @@ public static class Lifecycle
                 Indicators.Median(inPhase.Select(o => o.priceDiv).ToList()),
                 Indicators.Median(inPhase.Select(o => o.priceEx).ToList()),
                 inPhase.Sum(o => o.divEx > 0 ? o.volEx / o.divEx : 0),
-                inPhase.Count));
+                inPhase.Count,
+                PriceChaos: Indicators.Median(inPhase.Select(o => o.priceChaos).ToList())));
         }
         return FlagSuspects(result);
     }
@@ -111,7 +125,7 @@ public static class Lifecycle
             result.Add(new PhaseAggregate(p.Index,
                 Indicators.Median(at.Select(x => x.idx).ToList()), at.Min(x => x.idx), at.Max(x => x.idx),
                 Indicators.Median(at.Select(x => x.v.PriceDiv).ToList()), Indicators.Median(at.Select(x => x.v.PriceEx).ToList()),
-                at.Count));
+                at.Count, Indicators.Median(at.Select(x => x.v.PriceChaos).ToList())));
         }
         return result;
     }
@@ -129,10 +143,15 @@ public static class Lifecycle
                 if (pairs.Count == 0) continue;
                 var div = pairs.Select(x => x.b.PriceDiv / x.a.PriceDiv - 1).ToList();
                 var ex = pairs.Select(x => x.b.PriceEx / x.a.PriceEx - 1).ToList();
+                // Chaos prices are missing (0) in values built before they were stored: then the Chaos stats stay 0.
+                var chaos = pairs.Where(x => x.a.PriceChaos > 0 && x.b.PriceChaos > 0).Select(x => x.b.PriceChaos / x.a.PriceChaos - 1).ToList();
                 var median = Indicators.Median([.. div]);
                 var agree = div.Count(r => Math.Sign(r) == Math.Sign(median)) / (double)div.Count;
+                var chaosMedian = chaos.Count == 0 ? 0 : Indicators.Median([.. chaos]);
                 result.Add(new PhaseMove(from.Index, to.Index, median, div.Min(), div.Max(), Indicators.Median([.. ex]), ex.Min(), ex.Max(), pairs.Count, agree,
-                    all.Count - pairs.Count));
+                    all.Count - pairs.Count, ex.Count(r => Math.Sign(r) == Math.Sign(Indicators.Median([.. ex]))) / (double)ex.Count,
+                    chaosMedian, chaos.Count == 0 ? 0 : chaos.Min(), chaos.Count == 0 ? 0 : chaos.Max(),
+                    chaos.Count == 0 ? 0 : chaos.Count(r => Math.Sign(r) == Math.Sign(chaosMedian)) / (double)chaos.Count));
             }
         return result;
     }

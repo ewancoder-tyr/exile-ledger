@@ -46,16 +46,25 @@ public static class Today
     public const double MaxPositionShare = 0.20;
     /// <summary>Actions worth less than this (in Div) are not worth the player's time.</summary>
     public const double MinGainDiv = 0.05;
+    /// <summary>The same two lines when Exalted is the unit. Not converted from Divines: that view is for the campaign, where
+    /// the whole purse is a few dozen Ex and 5000 Ex would never be reached. Hand-set, like the others.</summary>
+    public const double MinWealthForBuysEx = 100;
+    public const double MinGainEx = 1;
+    /// <summary>The Chaos view's bars: a Chaos is worth about ten Exalts early on, so the Ex bars divided by ten. Hand-set.</summary>
+    public const double MinWealthForBuysChaos = 10;
+    public const double MinGainChaos = 0.1;
 
     public static TodayPlan Plan(
         PlayerProfile profile,
         IReadOnlyList<AdvicePick> buys, IReadOnlyList<AdvicePick> sells, IReadOnlyList<AdvicePick> currency,
         IReadOnlyDictionary<int, MarketQuote> market, IReadOnlyList<Holding> holdings,
-        int divineId, int? exaltedId, double exPerDiv, HoldTarget? hold = null)
+        int divineId, int? exaltedId, double exPerDiv, HoldTarget? hold = null, int? chaosId = null)
     {
+        var yardstick = Unit.IsEx && exaltedId is { } exId ? exId : Unit.IsChaos && chaosId is { } chId ? chId : divineId;
+        var (minWealth, minGain) = Unit.IsEx ? (MinWealthForBuysEx, MinGainEx) : Unit.IsChaos ? (MinWealthForBuysChaos, MinGainChaos) : (MinWealthForBuysDiv, MinGainDiv);
         var notes = new List<string>();
         var held = holdings.Where(h => h.Qty > 0).GroupBy(h => h.ItemId).ToDictionary(g => g.Key, g => g.Sum(h => h.Qty));
-        double PriceOf(int id) => id == divineId ? 1 : market.TryGetValue(id, out var q) ? q.PriceDiv : 0;
+        double PriceOf(int id) => id == yardstick ? 1 : market.TryGetValue(id, out var q) ? q.PriceDiv : 0;
         var wealth = held.Sum(kv => kv.Value * PriceOf(kv.Key));
         var unpriced = held.Keys.Count(id => PriceOf(id) <= 0);
         if (unpriced > 0) notes.Add(Loc.T($"{unpriced} held item(s) have no current price and are left out of your wealth.",
@@ -86,24 +95,27 @@ public static class Today
             if (give <= 0) continue;
             var value = give * q.PriceDiv;
             var gain = value * -move - value * SellCost;
-            if (gain < MinGainDiv) continue;
+            if (gain < minGain) continue;
             var kind = isEx || p.ItemId == divineId ? ActionKind.Convert : ActionKind.Sell;
             var reserve = isEx ? Loc.T($" (keeping {profile.ExReserve:0} Ex for small trades)", $" (оставив {profile.ExReserve:0} Ex на мелкие сделки)") : "";
             actions.Add(new(kind, p.ItemId, p.Name, Math.Floor(give), q.PriceDiv, value, gain, shown, p.Horizon,
-                Loc.T($"{(kind == ActionKind.Convert ? "Convert" : "Sell")} {Math.Floor(give):0} × {p.Name} → Divine at ≈ {Fmt(q.PriceDiv)} Div each{reserve}",
-                    $"{(kind == ActionKind.Convert ? "Обменяйте" : "Продайте")} {Math.Floor(give):0} × {p.Name} → Divine по ≈ {Fmt(q.PriceDiv)} Div за штуку{reserve}"),
-                Loc.T($"skip if the best offer in game is below {Fmt(q.PriceDiv * 0.9)} Div (the market moved since this hour)",
-                    $"пропустите, если лучшее предложение в игре ниже {Fmt(q.PriceDiv * 0.9)} Div (рынок сдвинулся за этот час)"),
+                Loc.T($"{(kind == ActionKind.Convert ? "Convert" : "Sell")} {Math.Floor(give):0} × {p.Name} → {Unit.One} at ≈ {Fmt(q.PriceDiv)} {Unit.Short} each{reserve}",
+                    $"{(kind == ActionKind.Convert ? "Обменяйте" : "Продайте")} {Math.Floor(give):0} × {p.Name} → {Unit.One} по ≈ {Fmt(q.PriceDiv)} {Unit.Short} за штуку{reserve}"),
+                Loc.T($"skip if the best offer in game is below {Fmt(q.PriceDiv * 0.9)} {Unit.Short} (the market moved since this hour)",
+                    $"пропустите, если лучшее предложение в игре ниже {Fmt(q.PriceDiv * 0.9)} {Unit.Short} (рынок сдвинулся за этот час)"),
                 p.Headline, p.Factors));
         }
 
         // Buys: only with enough capital, never in 'preserve' mode, sized by wealth and liquidity.
-        var liquid = held.GetValueOrDefault(divineId)
+        double Spare(int id) => id == exaltedId ? Math.Max(0, held.GetValueOrDefault(id) - profile.ExReserve) : held.GetValueOrDefault(id);
+        var liquid = !Unit.IsDiv
+            ? new[] { (int?)divineId, exaltedId, Unit.IsChaos ? chaosId : null }.OfType<int>().Distinct().Sum(id => Spare(id) * PriceOf(id))
+            : held.GetValueOrDefault(divineId)
                      + (exaltedId is { } ex && exPerDiv > 0 ? Math.Max(0, held.GetValueOrDefault(ex) - profile.ExReserve) / exPerDiv : 0);
-        var canBuy = profile.Objective == Objective.Accumulate && wealth >= MinWealthForBuysDiv;
+        var canBuy = profile.Objective == Objective.Accumulate && wealth >= minWealth;
         if (profile.Objective == Objective.Accumulate && !canBuy && buys.Count > 0 && held.Count > 0)
-            notes.Add(Loc.T($"Buys start once your wealth reaches {MinWealthForBuysDiv:0} Div; until then, keep what you loot and follow the sells.",
-                $"Покупки начнутся, когда капитал достигнет {MinWealthForBuysDiv:0} Div; до тех пор оставляйте добычу и следуйте советам по продаже."));
+            notes.Add(Loc.T($"Buys start once your wealth reaches {minWealth:0} {Unit.Short}; until then, keep what you loot and follow the sells.",
+                $"Покупки начнутся, когда капитал достигнет {minWealth:0} {Unit.Short}; до тех пор оставляйте добычу и следуйте советам по продаже."));
         foreach (var p in buys)
         {
             var move = Math.Exp(p.Score) - 1;
@@ -118,20 +130,20 @@ public static class Today
             if (qty < 1) continue;
             var cost = qty * q.PriceDiv;
             var gain = cost * move - cost * BuyCost;
-            if (gain < MinGainDiv) continue;
+            if (gain < minGain) continue;
             actions.Add(new(ActionKind.Buy, p.ItemId, p.Name, qty, q.PriceDiv, cost, gain, shown, p.Horizon,
                 BuyText(qty, p.Name, q.PriceDiv, cost),
-                Loc.T($"skip if the best ask in game is above {Fmt(q.PriceDiv * 1.1)} Div", $"пропустите, если лучшая цена продажи в игре выше {Fmt(q.PriceDiv * 1.1)} Div"),
+                Loc.T($"skip if the best ask in game is above {Fmt(q.PriceDiv * 1.1)} {Unit.Short}", $"пропустите, если лучшая цена продажи в игре выше {Fmt(q.PriceDiv * 1.1)} {Unit.Short}"),
                 p.Headline, p.Factors));
         }
 
         // Where to hold: move part of the idle Divines into the item that beat holding them in every past league. The
         // gain is the median after switching costs; the size is capped like any buy, minus what is already held of it.
-        if (hold is not null && hold.ItemId != divineId && hold.Expected > 0)
+        if (hold is not null && hold.ItemId != yardstick && hold.Expected > 0)
         {
             var heldValue = held.GetValueOrDefault(hold.ItemId) * PriceOf(hold.ItemId);
             // Unlike speculative buys this is about preserving value, so 'preserve' gets it too (burn returned above).
-            var canHold = wealth >= MinWealthForBuysDiv;
+            var canHold = wealth >= minWealth;
             if (!canHold || !market.TryGetValue(hold.ItemId, out var q) || q.PriceDiv <= 0 || liquid <= 0)
                 watch.Add(new(hold.ItemId, hold.Name, AdviceSide.Buy, hold.Expected, hold.Horizon, hold.Why));
             else
@@ -140,18 +152,18 @@ public static class Today
                 var qty = Math.Floor(Math.Min(budget / q.PriceDiv, Cap(q)));
                 var cost = qty * q.PriceDiv;
                 var gain = cost * hold.Expected;
-                if (qty >= 1 && gain >= MinGainDiv)
+                if (qty >= 1 && gain >= minGain)
                 {
                     actions.RemoveAll(a => a.ItemId == hold.ItemId && a.Kind == ActionKind.Buy && a.ExpectedGainDiv <= gain);
                     if (!actions.Any(a => a.ItemId == hold.ItemId))
                         actions.Add(new(ActionKind.Convert, hold.ItemId, hold.Name, qty, q.PriceDiv, cost, gain, hold.Expected, hold.Horizon,
                             MoveText(cost, qty, hold.Name, q.PriceDiv),
-                            Loc.T($"skip if the best ask in game is above {Fmt(q.PriceDiv * 1.1)} Div, or if you need the Divines for gear before {hold.Horizon}",
-                                $"пропустите, если лучшая цена продажи в игре выше {Fmt(q.PriceDiv * 1.1)} Div или если Divine нужны на снаряжение раньше горизонта ({hold.Horizon})"),
+                            Loc.T($"skip if the best ask in game is above {Fmt(q.PriceDiv * 1.1)} {Unit.Short}, or if you need the {Unit.Plural} for gear before {hold.Horizon}",
+                                $"пропустите, если лучшая цена продажи в игре выше {Fmt(q.PriceDiv * 1.1)} {Unit.Short} или если {Unit.One} нужны на снаряжение раньше горизонта ({hold.Horizon})"),
                             hold.Why,
                             [new(Loc.T("Where to hold", "Где хранить"), Math.Log(1 + hold.Expected),
-                                Loc.T($"beat holding Divines in all {hold.Leagues} past leagues; worst {Pct(hold.WorstNet)} after switching costs, expected {Pct(hold.Expected)}",
-                                    $"лучше Divine во всех прошлых лигах ({hold.Leagues}); худшая {Pct(hold.WorstNet)} после стоимости перехода, ожидаемое {Pct(hold.Expected)}"))]));
+                                Loc.T($"beat holding {Unit.Plural} in all {hold.Leagues} past leagues; worst {Pct(hold.WorstNet)} after switching costs, expected {Pct(hold.Expected)}",
+                                    $"лучше {Unit.One} во всех прошлых лигах ({hold.Leagues}); худшая {Pct(hold.WorstNet)} после стоимости перехода, ожидаемое {Pct(hold.Expected)}"))]));
                 }
             }
         }
@@ -192,11 +204,11 @@ public static class Today
         "Цель «трата»: торговых советов нет. Тратьте на персонажа; вернуть «накопление» можно в настройках.");
 
     private static string BuyText(double qty, string name, double price, double cost) =>
-        Loc.T($"Buy {qty:0} × {name} at ≈ {Fmt(price)} Div each ({Fmt(cost)} Div)", $"Купите {qty:0} × {name} по ≈ {Fmt(price)} Div за штуку ({Fmt(cost)} Div)");
+        Loc.T($"Buy {qty:0} × {name} at ≈ {Fmt(price)} {Unit.Short} each ({Fmt(cost)} {Unit.Short})", $"Купите {qty:0} × {name} по ≈ {Fmt(price)} {Unit.Short} за штуку ({Fmt(cost)} {Unit.Short})");
 
     private static string MoveText(double cost, double qty, string name, double price) =>
-        Loc.T($"Move {Fmt(cost)} Div into {qty:0} × {name} at ≈ {Fmt(price)} Div each (where to hold your wealth)",
-            $"Переложите {Fmt(cost)} Div в {qty:0} × {name} по ≈ {Fmt(price)} Div за штуку (где хранить капитал)");
+        Loc.T($"Move {Fmt(cost)} {Unit.Short} into {qty:0} × {name} at ≈ {Fmt(price)} {Unit.Short} each (where to hold your wealth)",
+            $"Переложите {Fmt(cost)} {Unit.Short} в {qty:0} × {name} по ≈ {Fmt(price)} {Unit.Short} за штуку (где хранить капитал)");
 
     private static string Pct(double v) => v.ToString("+0%;-0%;0%", System.Globalization.CultureInfo.InvariantCulture);
 

@@ -167,8 +167,8 @@ public class CandleAndEnvelopeTests
 
 public class LifecycleTests
 {
-    private static List<(double, double, double, double, double)> League(Func<double, double> priceByDay, int days = 150) =>
-        Enumerable.Range(0, days * 24).Select(h => ((double)h, priceByDay(h / 24.0), priceByDay(h / 24.0) * 300, 30.0, 300.0)).ToList();
+    private static List<(double, double, double, double, double, double)> League(Func<double, double> priceByDay, int days = 150) =>
+        Enumerable.Range(0, days * 24).Select(h => ((double)h, priceByDay(h / 24.0), priceByDay(h / 24.0) * 300, 30.0, 300.0, priceByDay(h / 24.0) * 30)).ToList();
 
     [Fact]
     public void Early_spike_then_decay_shows_peak_in_first_phase_and_negative_later_moves()
@@ -190,7 +190,7 @@ public class LifecycleTests
     [Fact]
     public void Phases_without_enough_trading_are_skipped()
     {
-        var sparse = new List<(double, double, double, double, double)> { (1, 1, 1, 1, 1), (2, 1, 1, 1, 1) };
+        var sparse = new List<(double, double, double, double, double, double)> { (1, 1, 1, 1, 1, 1), (2, 1, 1, 1, 1, 1) };
         Assert.Empty(Lifecycle.PhaseValues(sparse));
     }
 

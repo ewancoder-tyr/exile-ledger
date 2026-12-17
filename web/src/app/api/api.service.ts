@@ -1,6 +1,8 @@
 import { Injectable } from '@angular/core';
 import type { paths } from './schema';
 import { LANG, LANG_HEADER, type Lang } from '../core/i18n';
+import type { UnitCode } from '../core/unit';
+import { UNIT, UNIT_HEADER } from '../core/unit';
 import type {
   AdviceMode, GoogleSignInDto, HoldingsDto, Interval, MeDto, MoverWindow, Numeraire, ParseResultDto, PriceCheckDto, ProfileDto,
   PushSubscriptionDto, PushTestDto, SaveHoldingsDto, Segment, TelegramLinkDto,
@@ -14,7 +16,7 @@ export type Json<P extends GetPath> =
 type PathParams<P extends GetPath> = Op<P> extends { parameters: { path: infer X } } ? X : never;
 type QueryParams<P extends GetPath> = Op<P> extends { parameters: { query?: infer X } } ? X : never;
 
-/** Hand-set lower bounds in Div for the filter's T1, T2 and T3; null keeps the character level's default. */
+/** Hand-set lower bounds (in the site's unit) for the filter's T1, T2 and T3; null keeps the character level's default. */
 export type FilterTiers = { t1: number | null; t2: number | null; t3: number | null } | undefined;
 const tierQuery = (t: FilterTiers) => ({ t1: t?.t1 ?? undefined, t2: t?.t2 ?? undefined, t3: t?.t3 ?? undefined });
 
@@ -122,7 +124,7 @@ export class ApiService {
   priceCheck(text: string) {
     return this.send<PriceCheckDto>('POST', '/api/pricecheck', { text });
   }
-  /** URL of the generated loot filter (a file download). `tiers`: hand-set lower bounds in Div for T1, T2, T3 (null = level default). */
+  /** URL of the generated loot filter (a file download). `tiers`: hand-set lower bounds (in the site's unit) for T1, T2, T3 (null = level default). */
   lootFilterUrl(minEx?: number | null, strictness?: number | null, tiers?: FilterTiers): string {
     return buildUrl('/api/lootfilter', undefined, { minEx: minEx ?? undefined, strictness: strictness ?? undefined, ...tierQuery(tiers) });
   }
@@ -220,6 +222,10 @@ export class ApiService {
   setLang(lang: Lang) {
     return this.send<void>('PUT', '/api/me/lang', { lang });
   }
+  /** Stores the account's unit, so Telegram and push messages count in it too. */
+  setUnit(unit: UnitCode) {
+    return this.send<void>('PUT', '/api/me/unit', { unit });
+  }
   telegramUnlink() {
     return this.send<void>('DELETE', '/api/me/telegram', undefined);
   }
@@ -244,7 +250,7 @@ export class ApiService {
     const res = await fetch(url, {
       method,
       credentials: 'same-origin',
-      headers: { Accept: 'application/json', [LANG_HEADER]: LANG, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+      headers: { Accept: 'application/json', [LANG_HEADER]: LANG, [UNIT_HEADER]: UNIT, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     if (!res.ok) throw await this.fail(res, url);
@@ -260,7 +266,7 @@ export class ApiService {
   ): Promise<Json<P>> {
     const query = { ...(this.extraQuery?.() ?? {}), ...((params.query ?? {}) as Record<string, unknown>) };
     const url = buildUrl(path, params.path as Record<string, unknown> | undefined, query);
-    const res = await fetch(url, { signal, credentials: 'same-origin', headers: { Accept: 'application/json', [LANG_HEADER]: LANG } });
+    const res = await fetch(url, { signal, credentials: 'same-origin', headers: { Accept: 'application/json', [LANG_HEADER]: LANG, [UNIT_HEADER]: UNIT } });
     if (!res.ok) throw await this.fail(res, url);
     return (await res.json()) as Json<P>;
   }

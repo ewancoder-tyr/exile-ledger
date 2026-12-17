@@ -21,6 +21,7 @@ public static class BotText
         /unlink: stop using this chat (for you only)
         /pc Mageblood: price check (or paste item text copied with Ctrl+C in game)
         /lang ru|en: language of replies, alerts and the site (Русский / English)
+        /unit ex|div|chaos: count prices and advice in Exalts, Divines or Chaos Orbs
         In a group, each person links themselves with their own code from the site, and your /brief and /hold are visible to the group.
         Add @botname to commands there (/brief@botname); pasted item text needs /pc in front.
         """, """
@@ -32,6 +33,7 @@ public static class BotText
         /unlink: перестать пользоваться этим чатом (только для вас)
         /pc Mageblood: проверка цены (или вставьте текст предмета, скопированный в игре через Ctrl+C)
         /lang ru|en: язык ответов, уведомлений и сайта (Русский / English)
+        /unit ex|div|chaos: считать цены и советы в Exalted, Divine или Chaos
         В группе каждый привязывает себя своим кодом с сайта, и ваши /brief и /hold видны всей группе.
         Там добавляйте @botname к командам (/brief@botname); перед вставленным текстом предмета нужен /pc.
         """);
@@ -57,8 +59,8 @@ public static class BotText
         if (c.Horizon is { } hz) sb.AppendLine(Loc.T($"Looking ahead to {H(hz)}{rate}", $"Горизонт: {H(hz)}{rate}"));
         if (c.Profile.Objective == "burn") sb.AppendLine(Loc.T("<b>Burn mode: no trading suggestions.</b>", "<b>Режим трат: торговых советов нет.</b>"));
         sb.AppendLine(t.HoldingsCount > 0
-            ? Loc.T($"Wealth ≈ {Num(t.WealthDiv)} Div ({t.HoldingsCount} items{(t.HoldingsUpdated is { } u ? $", updated {Ago(c.ServerTime - u)}" : "")})",
-                $"Капитал ≈ {Num(t.WealthDiv)} Div ({t.HoldingsCount} {Loc.Plural(t.HoldingsCount, "позиция", "позиции", "позиций")}{(t.HoldingsUpdated is { } ru ? $", обновлено {Ago(c.ServerTime - ru)}" : "")})")
+            ? Loc.T($"Wealth ≈ {Num(t.WealthDiv)} {Unit.Short} ({t.HoldingsCount} items{(t.HoldingsUpdated is { } u ? $", updated {Ago(c.ServerTime - u)}" : "")})",
+                $"Капитал ≈ {Num(t.WealthDiv)} {Unit.Short} ({t.HoldingsCount} {Loc.Plural(t.HoldingsCount, "позиция", "позиции", "позиций")}{(t.HoldingsUpdated is { } ru ? $", обновлено {Ago(c.ServerTime - ru)}" : "")})")
             : Loc.T("No holdings entered: /hold divine 3, exalted 120", "Запасы не введены: /hold divine 3, exalted 120"));
 
         if (t.Actions.Count > 0)
@@ -68,8 +70,8 @@ public static class BotText
             foreach (var a in t.Actions)
             {
                 sb.AppendLine($"{i++}. {H(a.Instruction)}");
-                sb.AppendLine(Loc.T($"   {Pct(a.ExpectedMove)} by {H(a.Horizon)}, ≈ +{Num(a.ExpectedGainDiv)} Div · skip if {H(a.SkipIf)}",
-                    $"   {Pct(a.ExpectedMove)} к горизонту ({H(a.Horizon)}), ≈ +{Num(a.ExpectedGainDiv)} Div · {H(a.SkipIf)}"));
+                sb.AppendLine(Loc.T($"   {Pct(a.ExpectedMove)} by {H(a.Horizon)}, ≈ +{Num(a.ExpectedGainDiv)} {Unit.Short} · skip if {H(a.SkipIf)}",
+                    $"   {Pct(a.ExpectedMove)} к горизонту ({H(a.Horizon)}), ≈ +{Num(a.ExpectedGainDiv)} {Unit.Short} · {H(a.SkipIf)}"));
             }
         }
         else if (c.Profile.Objective != "burn" && !c.Pending)
@@ -101,9 +103,9 @@ public static class BotText
     public static string Holdings(HoldingsDto h)
     {
         if (h.Items.Count == 0) return Loc.T("No holdings entered. Example: /hold divine 12, exalted 340", "Запасы не введены. Пример: /hold divine 12, exalted 340");
-        var sb = new StringBuilder(Loc.T("<b>Holdings</b>", "<b>Запасы</b>") + $" ≈ {Num(h.WealthDiv)} Div{(h.WealthEx is { } ex ? $" ({Num(ex)} Ex)" : "")}\n");
+        var sb = new StringBuilder(Loc.T("<b>Holdings</b>", "<b>Запасы</b>") + $" ≈ {Num(h.WealthDiv)} {Unit.Short}{(h.WealthEx is { } ex ? $" ({Num(ex)} {Unit.OtherShort})" : "")}\n");
         foreach (var i in h.Items.Take(25))
-            sb.AppendLine($"• {H(i.Name)} × {Num(i.Qty)}{(i.ValueDiv is { } v ? $" ≈ {Num(v)} Div" : Loc.T(" (no price)", " (нет цены)"))}");
+            sb.AppendLine($"• {H(i.Name)} × {Num(i.Qty)}{(i.ValueDiv is { } v ? $" ≈ {Num(v)} {Unit.Short}" : Loc.T(" (no price)", " (нет цены)"))}");
         if (h.Items.Count > 25) sb.AppendLine(Loc.T($"… and {h.Items.Count - 25} more", $"… и ещё {h.Items.Count - 25}"));
         return sb.ToString();
     }
@@ -137,7 +139,8 @@ public static class BotText
         ? $"<b>{H(e.Name)}</b>{(e.BaseType is { } b && b != e.Name ? $" ({H(b)})" : "")}: {Price(e)}\n{H(p.Message)}{(e.Suspect is { } s ? Loc.T($"\n<i>Price not trusted: {H(s)}</i>", $"\n<i>Цене нельзя доверять: {H(s)}</i>") : "")}"
         : H(p.Message);
 
-    private static string Price(LootEntryDto e) => e.ValueDiv >= 1 ? $"{Num(e.ValueDiv)} Div" : $"{Num(e.ValueEx)} Ex";
+    /// <summary>Divines from 1 up and Exalted below; only Exalted when the account counts in them.</summary>
+    private static string Price(LootEntryDto e) => !Unit.IsDiv ? $"{Num(e.ValueDiv)} {Unit.Short}" : e.ValueDiv >= 1 ? $"{Num(e.ValueDiv)} Div" : $"{Num(e.ValueEx)} Ex";
 
     private static string Span(long seconds)
     {

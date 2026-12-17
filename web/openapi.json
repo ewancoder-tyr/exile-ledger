@@ -6,7 +6,7 @@
   },
   "servers": [
     {
-      "url": "http://127.0.0.1:42409/"
+      "url": "http://127.0.0.1:34255/"
     }
   ],
   "paths": {
@@ -212,6 +212,39 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/leagues/{leagueId}/exchange": {
+      "get": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "parameters": [
+          {
+            "name": "leagueId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExchangeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
           }
         }
       }
@@ -1566,6 +1599,38 @@
         }
       }
     },
+    "/api/me/unit": {
+      "put": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UnitDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/me/sessions": {
       "get": {
         "tags": [
@@ -2416,7 +2481,9 @@
           "thresholds",
           "defaults",
           "phases",
-          "leaguePicked"
+          "leaguePicked",
+          "unit",
+          "unitPerDiv"
         ],
         "type": "object",
         "properties": {
@@ -2522,6 +2589,20 @@
           },
           "leaguePicked": {
             "type": "boolean"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "unitPerDiv": {
+            "type": "number",
+            "format": "double"
+          },
+          "chaosPerDiv": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
           }
         }
       },
@@ -2793,6 +2874,13 @@
           },
           "defaults": {
             "$ref": "#/components/schemas/DecideThresholdsDto"
+          },
+          "chaosPerDiv": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
           }
         }
       },
@@ -3112,6 +3200,210 @@
           "agree": {
             "type": "number",
             "format": "double"
+          }
+        }
+      },
+      "ExchangeDto": {
+        "required": [
+          "league",
+          "asOf",
+          "rates",
+          "rows"
+        ],
+        "type": "object",
+        "properties": {
+          "league": {
+            "$ref": "#/components/schemas/LeagueDto"
+          },
+          "asOf": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "rates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExchangeRateDto"
+            }
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExchangeRowDto"
+            }
+          }
+        }
+      },
+      "ExchangeRateDto": {
+        "required": [
+          "from",
+          "to",
+          "value",
+          "chg24h",
+          "chg7d"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "value": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "chg24h": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "chg7d": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "ExchangeRowDto": {
+        "required": [
+          "itemId",
+          "name",
+          "category",
+          "icon",
+          "anchor",
+          "priceInDiv",
+          "priceInEx",
+          "priceInChaos",
+          "chg24hInDiv",
+          "chg24hInEx",
+          "chg24hInChaos",
+          "chg7dInDiv",
+          "chg7dInEx",
+          "chg7dInChaos",
+          "traded24h",
+          "units24h",
+          "hoursTraded24h",
+          "mainQuote",
+          "mainQuoteShare",
+          "spark"
+        ],
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "icon": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "anchor": {
+            "type": "boolean"
+          },
+          "priceInDiv": {
+            "type": "number",
+            "format": "double"
+          },
+          "priceInEx": {
+            "type": "number",
+            "format": "double"
+          },
+          "priceInChaos": {
+            "type": "number",
+            "format": "double"
+          },
+          "chg24hInDiv": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "chg24hInEx": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "chg24hInChaos": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "chg7dInDiv": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "chg7dInEx": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "chg7dInChaos": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "traded24h": {
+            "type": "number",
+            "format": "double"
+          },
+          "units24h": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "hoursTraded24h": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "mainQuote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "mainQuoteShare": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "spark": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
           }
         }
       },
@@ -5208,7 +5500,8 @@
           "signedIn",
           "name",
           "authDisabled",
-          "lang"
+          "lang",
+          "unit"
         ],
         "type": "object",
         "properties": {
@@ -5225,6 +5518,12 @@
             "type": "boolean"
           },
           "lang": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unit": {
             "type": [
               "null",
               "string"
@@ -6978,6 +7277,17 @@
                 "$ref": "#/components/schemas/AccuracyDto"
               }
             ]
+          }
+        }
+      },
+      "UnitDto": {
+        "required": [
+          "unit"
+        ],
+        "type": "object",
+        "properties": {
+          "unit": {
+            "type": "string"
           }
         }
       },

@@ -20,6 +20,7 @@ import { TermDirective } from '../help/tip';
 import { compareSpec, confLabel, kindLabel, verdictCls, verdictTerm } from './decide.page';
 import { CurveMode, curveLines, curveMarks } from './item.page';
 import { dailySpec, uniqueLines } from './uniques.page';
+import { O, U, YARDSTICK } from '../core/unit';
 
 // Find: one search box. Whatever is found gets everything the other pages know about it, gathered on one page by the API
 // (verdict, the reading as a drop, timing, purchasing power, live market, where to hold, patches, variants), plus the charts
@@ -41,19 +42,19 @@ const T = dict({
     lHold: 'Where to hold', lPlan: 'Plan ahead', lMarket: 'Market screener', lLoot: 'Loot (price check, filter)',
     lTrack: 'Track record', lBases: 'Decide: non-unique bases', lPoedb: 'poe2db',
     timing: 'When to sell: holding from now until…',
-    timingNote: (src: string) => `Past leagues' median move in Divines from today's phase to each later one (${src}). The highlighted row is where the context bar's span ends: the verdict's horizon. Greyed rows have fewer leagues than the rules need.`,
-    holdUntil: 'Hold until', median: 'Median in Div', range: 'worst..best', leagues: 'Leagues', agree: 'Agree', confidence: 'Confidence',
+    timingNote: (src: string) => `Past leagues' median move in {Us} from today's phase to each later one (${src}). The highlighted row is where the context bar's span ends: the verdict's horizon. Greyed rows have fewer leagues than the rules need.`,
+    holdUntil: 'Hold until', median: 'Median in {U}', range: 'worst..best', leagues: 'Leagues', agree: 'Agree', confidence: 'Confidence',
     noMoves: 'No past-league history to time it.',
-    powerTitle: 'By league age: purchasing power against the Divine',
-    priceByPhase: 'Typical price by league phase (Div)', phase: 'Phase', powerIdx: 'purchasing power (100 = first phase)',
-    history: 'Price history across leagues', index: 'index vs start (×)', priceDiv: 'price in Div',
+    powerTitle: 'By league age: purchasing power against the {U1}',
+    priceByPhase: 'Typical price by league phase ({U})', phase: 'Phase', powerIdx: 'purchasing power (100 = first phase)',
+    history: 'Price history across leagues', index: 'index vs start (×)', priceDiv: 'price in {U}',
     noHistory: 'No past-league curves for this item.',
     thisLeague: 'This league day by day',
     market: 'Market now', marketFrom: (l: string) => `from ${l}`, preLaunch: 'before launch: another league\'s numbers, context only',
-    priceDivK: 'Price (Div)', priceExK: 'Price (Ex)', vol24: 'Vol 24h (Div)', hoursTraded: 'Hours traded', stock: 'Stock', rsi: 'RSI 14',
+    priceDivK: 'Price ({U})', priceExK: 'Price ({O})', vol24: 'Vol 24h ({U})', hoursTraded: 'Hours traded', stock: 'Stock', rsi: 'RSI 14',
     listings: 'Listed', levelReq: 'Level req.', dropLevel: 'Drop level', spark: '7 days',
     asDrop: 'As a drop (Loot)', lootV: { sell: 'sell to players', keep: 'keep', low: 'low value', vendor: 'vendor' } as Record<string, string>,
-    holdTitle: 'Where to hold', vsDiv: 'vs Divine', best: 'best store for this span',
+    holdTitle: 'Where to hold', vsDiv: 'vs {U1}', best: 'best store for this span',
     variants: 'Variants priced separately', name: 'Item', base: 'Base', price: 'Price', verdict: 'Verdict',
     others: 'Other matches',
     caveat: 'Patch', unversioned: '(unversioned)', mayNotApply: 'Past-league history may not apply.',
@@ -70,7 +71,7 @@ const T = dict({
     timeline: 'Timeline: what it is worth if you hold it', now: 'Now', sellHere: 'sell here', spanEnd: 'your span ends',
     nLeagues: (n: number) => `${n} league${n === 1 ? '' : 's'}`,
     convert: 'Convert into, when you sell', convertKeep: 'If you ever sell it: what held value better',
-    currency: 'Currency', heldVsDiv: 'Held vs Divine', oneGets: 'One buys', yourStackGets: 'Your stack buys', pinned: 'always shown',
+    currency: 'Currency', heldVsDiv: 'Held vs {U1}', oneGets: 'One buys', yourStackGets: 'Your stack buys', pinned: 'always shown',
     worseThan: (n: string) => `worse than keeping ${n}`,
     costsMore: 'one costs more than you have: needs a bigger stack',
     more: 'All the details: the numbers, charts, market, history, variants',
@@ -91,19 +92,19 @@ const T = dict({
     lHold: 'Где хранить', lPlan: 'План', lMarket: 'Скринер рынка', lLoot: 'Добыча (проверка цены, фильтр)',
     lTrack: 'Точность', lBases: 'Решить: неуникальные базы', lPoedb: 'poe2db',
     timing: 'Когда продавать: если держать с текущего момента до…',
-    timingNote: (src) => `Медианное движение в Divine в прошлых лигах от текущей фазы до каждой следующей (${src}). Выделена фаза, где заканчивается период панели контекста: горизонт вердикта. Серые строки — меньше лиг, чем требуют правила.`,
-    holdUntil: 'Держать до', median: 'Медиана в Div', range: 'худшая..лучшая', leagues: 'Лиги', agree: 'Согласны', confidence: 'Уверенность',
+    timingNote: (src) => `Медианное движение в {U1} в прошлых лигах от текущей фазы до каждой следующей (${src}). Выделена фаза, где заканчивается период панели контекста: горизонт вердикта. Серые строки — меньше лиг, чем требуют правила.`,
+    holdUntil: 'Держать до', median: 'Медиана в {U}', range: 'худшая..лучшая', leagues: 'Лиги', agree: 'Согласны', confidence: 'Уверенность',
     noMoves: 'Нет истории прошлых лиг, чтобы выбрать время.',
-    powerTitle: 'По возрасту лиги: покупательная способность против Divine',
-    priceByPhase: 'Типичная цена по фазам лиги (Div)', phase: 'Фаза', powerIdx: 'покупательная способность (100 = первая фаза)',
-    history: 'История цены по лигам', index: 'индекс к старту (×)', priceDiv: 'цена в Div',
+    powerTitle: 'По возрасту лиги: покупательная способность против {U1}',
+    priceByPhase: 'Типичная цена по фазам лиги ({U})', phase: 'Фаза', powerIdx: 'покупательная способность (100 = первая фаза)',
+    history: 'История цены по лигам', index: 'индекс к старту (×)', priceDiv: 'цена в {U}',
     noHistory: 'Нет кривых прошлых лиг для этого предмета.',
     thisLeague: 'Эта лига по дням',
     market: 'Рынок сейчас', marketFrom: (l) => `из ${l}`, preLaunch: 'до старта: цифры другой лиги, только для справки',
-    priceDivK: 'Цена (Div)', priceExK: 'Цена (Ex)', vol24: 'Объём 24ч (Div)', hoursTraded: 'Часов торгов', stock: 'Запас', rsi: 'RSI 14',
+    priceDivK: 'Цена ({U})', priceExK: 'Цена ({O})', vol24: 'Объём 24ч ({U})', hoursTraded: 'Часов торгов', stock: 'Запас', rsi: 'RSI 14',
     listings: 'Предложений', levelReq: 'Треб. уровень', dropLevel: 'Уровень дропа', spark: '7 дней',
     asDrop: 'Как дроп («Добыча»)', lootV: { sell: 'продать игрокам', keep: 'оставить', low: 'дёшево', vendor: 'торговцу' },
-    holdTitle: 'Где хранить', vsDiv: 'против Divine', best: 'лучшее хранилище на этот период',
+    holdTitle: 'Где хранить', vsDiv: 'против {U1}', best: 'лучшее хранилище на этот период',
     variants: 'Варианты с отдельной ценой', name: 'Предмет', base: 'База', price: 'Цена', verdict: 'Вердикт',
     others: 'Другие совпадения',
     caveat: 'Патч', unversioned: '(без версии)', mayNotApply: 'История прошлых лиг может быть неприменима.',
@@ -120,7 +121,7 @@ const T = dict({
     timeline: 'Шкала: сколько он будет стоить, если держать', now: 'Сейчас', sellHere: 'продать здесь', spanEnd: 'конец вашего периода',
     nLeagues: (n) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'лига' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'лиги' : 'лиг'}`,
     convert: 'Во что обменять при продаже', convertKeep: 'Если всё же продавать: что лучше сохраняло стоимость',
-    currency: 'Валюта', heldVsDiv: 'Против Divine', oneGets: 'Одна штука купит', yourStackGets: 'Ваша стопка купит', pinned: 'показан всегда',
+    currency: 'Валюта', heldVsDiv: 'Против {U1}', oneGets: 'Одна штука купит', yourStackGets: 'Ваша стопка купит', pinned: 'показан всегда',
     worseThan: (n) => `хуже, чем держать ${n}`,
     costsMore: 'одна штука дороже того, что у вас есть: нужна стопка побольше',
     more: 'Все подробности: числа, графики, рынок, история, варианты',
@@ -262,8 +263,8 @@ export function phaseRows(c: CompareDto | null | undefined, key: string): { phas
               <span class="sub">{{ kindLabel(r.kind) }} · {{ r.baseType && r.baseType !== r.name ? r.baseType + ' · ' : '' }}{{ r.group }}</span>
             </div>
             @if (r.priceDiv !== null && r.priceDiv !== undefined) {
-              <span class="price"><span class="mono big">{{ r.priceDiv | price }} Div</span><span class="muted mono"> ≈ {{ r.priceEx | price }} Ex</span>
-                @if (x.stackValueDiv) { <span class="muted"> · {{ t.yourStack(x.stackSize ?? 0) }} ≈ {{ x.stackValueDiv | price }} Div</span> }</span>
+              <span class="price"><span class="mono big">{{ r.priceDiv | price }} {{ u }}</span><span class="muted mono"> ≈ {{ r.priceEx | price }} {{ o }}</span>
+                @if (x.stackValueDiv) { <span class="muted"> · {{ t.yourStack(x.stackSize ?? 0) }} ≈ {{ x.stackValueDiv | price }} {{ u }}</span> }</span>
             }
             @if (lookup.isLoading()) { <span class="muted">{{ t.loading }}</span> }
           </div>
@@ -289,7 +290,7 @@ export function phaseRows(c: CompareDto | null | undefined, key: string): { phas
           <div class="facts muted" style="margin-top: 8px">
             <span><span class="k" appTerm="phase">{{ t.span }}</span>{{ x.span }}</span>
             @if (x.horizon) { <span><span class="k" appTerm="horizon">{{ t.horizon }}</span>{{ x.horizon }}</span> }
-            <span><span class="k" appTerm="sellBar">{{ t.sellBar }}</span>{{ x.minSellDiv | price }} Div</span>
+            <span><span class="k" appTerm="sellBar">{{ t.sellBar }}</span>{{ x.minSellDiv | price }} {{ u }}</span>
             <span class="label-tag">{{ t.advice }}</span>
           </div>
         </section>
@@ -302,7 +303,7 @@ export function phaseRows(c: CompareDto | null | undefined, key: string): { phas
                 <div class="step" [class.now]="s.now" [class.sell]="s.sell" [class.weak]="!s.usable">
                   <span class="lbl">{{ s.now ? t.now : s.label }}</span>
                   @if (s.priceDiv !== null && s.priceDiv !== undefined) {
-                    <span class="mono p">{{ s.priceDiv | price }} Div</span>
+                    <span class="mono p">{{ s.priceDiv | price }} {{ u }}</span>
                     @if (!s.now && s.loDiv !== null && s.loDiv !== undefined) { <span class="mono muted rng">{{ s.loDiv | price }}..{{ s.hiDiv | price }}</span> }
                   }
                   @if (!s.now && s.move !== null && s.move !== undefined) { <span class="mono" [class]="sign(s.move)">{{ s.move | pct: 0 }}</span> }
@@ -443,7 +444,7 @@ export function phaseRows(c: CompareDto | null | undefined, key: string): { phas
                 <tbody>
                   <tr><td>{{ t.priceByPhase }}</td>@for (p of phases(); track p.phase) { <td class="num" [title]="p.n + ' ' + t.leagues">{{ p.price | price }}</td> }</tr>
                   <tr><td appTerm="purchasingPower">{{ r.name }}: {{ t.powerIdx }}</td>@for (p of phases(); track p.phase) { <td class="num">{{ p.power | fixed: 0 }}</td> }</tr>
-                  <tr class="muted"><td>Divine Orb: {{ t.powerIdx }}</td>@for (p of phases(); track p.phase) { <td class="num">{{ p.divPower | fixed: 0 }}</td> }</tr>
+                  <tr class="muted"><td>{{ yardstick }}: {{ t.powerIdx }}</td>@for (p of phases(); track p.phase) { <td class="num">{{ p.divPower | fixed: 0 }}</td> }</tr>
                 </tbody>
               </table>
             </div>
@@ -599,6 +600,9 @@ export class FindPage {
   private readonly view = inject(ViewService);
   private readonly leagues = inject(LeagueService);
   protected readonly t = T;
+  protected readonly u = U;
+  protected readonly o = O;
+  protected readonly yardstick = YARDSTICK;
   protected readonly examples = EXAMPLES;
   protected readonly sign = signClass;
   protected readonly kindLabel = kindLabel;

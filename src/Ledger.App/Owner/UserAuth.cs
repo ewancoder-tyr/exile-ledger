@@ -21,7 +21,7 @@ public sealed class UserAuth(Db db, IConfiguration config, TimeProvider time, IL
     public const int LocalUser = 1;
 
     public sealed record Session(int Id, int UserId, string Label, DateTime CreatedAt, DateTime LastSeenAt);
-    public sealed record User(int Id, string Name, string Lang);
+    public sealed record User(int Id, string Name, string Lang, string Unit);
 
     private readonly ConcurrentDictionary<string, (int User, int Session, DateTimeOffset Seen)> known = new();
 
@@ -55,12 +55,12 @@ public sealed class UserAuth(Db db, IConfiguration config, TimeProvider time, IL
         var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
         var device = string.IsNullOrWhiteSpace(label) ? "browser" : label.Trim()[..Math.Min(label.Trim().Length, 80)];
         await using var c = await db.OpenAsync(ct);
-        // A new account starts in the language the site was showing when it signed in.
-        var (userId, lang) = await c.QuerySingleAsync<(int, string)>(new CommandDefinition("""
-            INSERT INTO app_user (google_sub, name, lang) VALUES (@sub, @name, @lang)
+        // A new account starts in the language and currency the site was showing when it signed in.
+        var (userId, lang, unit) = await c.QuerySingleAsync<(int, string, string)>(new CommandDefinition("""
+            INSERT INTO app_user (google_sub, name, lang, unit) VALUES (@sub, @name, @lang, @unit)
             ON CONFLICT (google_sub) DO UPDATE SET name = excluded.name, last_seen_at = now()
-            RETURNING id, lang
-            """, new { sub = payload.Subject, name, lang = Ledger.Core.Loc.Current }, cancellationToken: ct));
+            RETURNING id, lang, unit
+            """, new { sub = payload.Subject, name, lang = Ledger.Core.Loc.Current, unit = Ledger.Core.Unit.Current }, cancellationToken: ct));
         await c.ExecuteAsync(new CommandDefinition("INSERT INTO user_session (token_hash, user_id, label) VALUES (@hash, @userId, @device)",
             new { hash = Hash(token), userId, device }, cancellationToken: ct));
         http.Response.Cookies.Append(CookieName, token, new CookieOptions
@@ -73,7 +73,7 @@ public sealed class UserAuth(Db db, IConfiguration config, TimeProvider time, IL
             IsEssential = true,
         });
         log.LogInformation("source={Source}: user {User} signed in ({Device})", "auth", userId, device);
-        return new User(userId, name, lang);
+        return new User(userId, name, lang, unit);
     }
 
     /// <summary>The signed-in user and session behind the request, or null. With sign-in disabled, the local user.</summary>
@@ -96,7 +96,7 @@ public sealed class UserAuth(Db db, IConfiguration config, TimeProvider time, IL
     public async Task<User?> UserAsync(int id, CancellationToken ct)
     {
         await using var c = await db.OpenAsync(ct);
-        return await c.QuerySingleOrDefaultAsync<User>(new CommandDefinition("SELECT id, name, lang FROM app_user WHERE id = @id", new { id }, cancellationToken: ct));
+        return await c.QuerySingleOrDefaultAsync<User>(new CommandDefinition("SELECT id, name, lang, unit FROM app_user WHERE id = @id", new { id }, cancellationToken: ct));
     }
 
     /// <summary>The user's language for Telegram and push messages ("en" or "ru").</summary>
@@ -104,6 +104,13 @@ public sealed class UserAuth(Db db, IConfiguration config, TimeProvider time, IL
     {
         await using var c = await db.OpenAsync(ct);
         await c.ExecuteAsync(new CommandDefinition("UPDATE app_user SET lang = @lang WHERE id = @user", new { user, lang }, cancellationToken: ct));
+    }
+
+    /// <summary>The currency the user's Telegram and push messages count in ("div" or "ex").</summary>
+    public async Task SetUnitAsync(int user, string unit, CancellationToken ct)
+    {
+        await using var c = await db.OpenAsync(ct);
+        await c.ExecuteAsync(new CommandDefinition("UPDATE app_user SET unit = @unit WHERE id = @user", new { user, unit }, cancellationToken: ct));
     }
 
     public async Task SignOutAsync(HttpContext http, int? session, CancellationToken ct)

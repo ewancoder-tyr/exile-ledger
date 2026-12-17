@@ -14,7 +14,7 @@ export const PLAY_PAGES_EN: readonly PageHelp[] = [
     question: 'What should I do with my currency this session, if anything?',
     tagline: 'Open it, do the two things it says, go back to killing monsters.',
     what: 'Your session checklist. It reads your stash, your plan from Settings and how past leagues moved, and turns that into '
-      + 'a short list of concrete trades (sell, convert, buy), each sized to what you actually hold, with the expected gain in Divines.',
+      + 'a short list of concrete trades (sell, convert, buy), each sized to what you actually hold, with the expected gain in {Us}.',
     why: 'You do not have to read a single chart. If there is nothing worth doing it says "hold", which is the most common right '
       + 'answer. It also tells you where your wealth is safest until your next milestone.',
     cadence: 'every session, before you start playing (a minute)',
@@ -24,7 +24,7 @@ export const PLAY_PAGES_EN: readonly PageHelp[] = [
       'Read "Do this session" top to bottom: the most valuable action is first.',
       'For each card, place the order yourself on the Currency Exchange; read "Skip if" before you do.',
       'Open "why" on a card to see the factors behind it if you want to know the reason.',
-      'Glance at "Where to keep your wealth": if it says Divines, keep your savings in Divines.',
+      'Glance at "Where to keep your wealth": if it says {Us}, keep your savings in {Us}.',
       '"Best per purpose" is the top of each Decide verdict (buy, sell now, store, Exalted and Chaos): the same Expected Decide shows. Use it for ideas when you have spare currency.',
     ],
     steps: [
@@ -35,19 +35,19 @@ export const PLAY_PAGES_EN: readonly PageHelp[] = [
         text: 'The track record of predictions like these on past leagues. Open "why?" for the numbers. Read expected moves as '
           + 'direction and rough size, never as a price target.' },
       { target: 'today.wealth', title: 'Your wealth',
-        text: 'Everything on your Stash page that has a price, in Divines and Exalted. Advice is sized to this, so keep the stash '
+        text: 'Everything on your Stash page that has a price, in {Us} and Exalted. Advice is sized to this, so keep the stash '
           + 'current: a warning appears when it is over 3 days old.' },
       { target: 'today.actions', title: 'Do this session',
         text: 'The checklist. Each card is one trade you place yourself: the coloured tag says sell, convert or buy, the line under '
-          + 'it shows the expected gain in Divines by your horizon and the item\'s Expected move. "Skip if" says when to ignore it. Empty means hold: do nothing.' },
+          + 'it shows the expected gain in {Us} by your horizon and the item\'s Expected move. "Skip if" says when to ignore it. Empty means hold: do nothing.' },
       { target: 'today.keep', title: 'Where to keep your wealth',
         text: 'The safest place for wealth over this span: the asset whose worst past league did best after costs. Divine, Exalted '
-          + 'and Chaos show their Expected and purchasing power. Usually the answer is Divines.' },
+          + 'and Chaos show their Expected and purchasing power. Usually the answer is {Us}.' },
       { target: 'today.board', title: 'Best per purpose',
         text: 'The top rows of each Decide verdict, with the same Expected, confidence and worst league Decide shows: buys ranked by '
           + 'Expected, sells by the biggest expected loss, stores by the worst league. Not sized to your stash; "all in Decide" opens the full list.' },
       { target: 'today.currency', title: 'Exalted and Chaos vs Divine',
-        text: 'Their verdicts over the span. A negative Expected means they tend to lose against Divines: keep only a working reserve '
+        text: 'Their verdicts over the span. A negative Expected means they tend to lose against {Us}: keep only a working reserve '
           + 'and convert the rest.' },
       { target: 'today.basis', title: 'What it is based on',
         text: 'Which past leagues the advice comes from. A handful of leagues is a small sample: priors, not forecasts.' },
@@ -58,7 +58,7 @@ export const PLAY_PAGES_EN: readonly PageHelp[] = [
           + 'stash there is nothing to size, so read the Exalted and Chaos line and "Best per purpose" to learn what usually moves early.',
         show: [
           { target: 'today.status', title: 'Countdown and phase', text: 'Before launch you see "starts in …". Once it is live, the league day and phase "day 0–3".' },
-          { target: 'today.currency', title: 'What happens to Exalted early', text: 'Early in a league Exalted usually loses value against Divines fast. If this is red, swap spare Exalted for a Divine as soon as you can afford one.' },
+          { target: 'today.currency', title: 'What happens to Exalted early', text: 'Early in a league Exalted usually loses value against {Us} fast. If this is red, swap spare Exalted for a Divine as soon as you can afford one.' },
           { target: 'today.board', title: 'Early movers', text: 'What past leagues bought and sold in the first days, best first. Not sized to you: ideas for when you have currency to spare.' },
         ] },
       { title: 'Ten-minute session before you play',
@@ -68,10 +68,10 @@ export const PLAY_PAGES_EN: readonly PageHelp[] = [
           { target: 'today.actions', title: 'Do the top card', text: 'The first card is the most valuable. Read its instruction, check "Skip if", place the order on the exchange. Done.' },
         ] },
       { title: 'A stack of Exalted Orbs piling up',
-        text: 'Look for a "convert" card. If there is none, the Exalted and Chaos line tells you whether Exalted is losing against Divines.',
+        text: 'Look for a "convert" card. If there is none, the Exalted and Chaos line tells you whether Exalted is losing against {Us}.',
         show: [
           { target: 'today.actions', title: 'Convert card', text: 'A "convert" card says how many Exalted to swap and at roughly what price. Your Exalted reserve from Settings is never touched.' },
-          { target: 'today.currency', title: 'Exalted vs Divine', text: 'A red Expected means Exalted usually loses against Divines over the span: converting the spare is the safe move.' },
+          { target: 'today.currency', title: 'Exalted vs Divine', text: 'A red Expected means Exalted usually loses against {Us} over the span: converting the spare is the safe move.' },
         ] },
       { title: '"Nothing to do right now — hold"',
         text: 'That is an answer, not an error. No pattern was strong enough to pay for your time. Keep your wealth in what "Where to keep your wealth" says.',
@@ -118,7 +118,7 @@ export const PLAY_PAGES_EN: readonly PageHelp[] = [
         text: 'Today\'s price, then the price past leagues\' median move projects for each later phase, with the worst and best league. '
           + 'The framed box is where to sell. A prior from few leagues, not a forecast.' },
       { target: 'find.convert', title: 'Convert into',
-        text: 'For currency: what held value most safely over your span (never lost against Divines after costs), and how many of each '
+        text: 'For currency: what held value most safely over your span (never lost against {Us} after costs), and how many of each '
           + 'your item or stack buys. Greyed rows held value worse than what you have.' },
       { target: 'find.links', title: 'Open in a new tab',
         text: 'Every page that knows more about this item, opened on it: item charts, unique history, Decide, Where to hold and more.' },
@@ -133,7 +133,7 @@ export const PLAY_PAGES_EN: readonly PageHelp[] = [
         text: 'Paste the stack: the page values it, says whether to hold it until a later phase, and what to convert it into when you sell.',
         show: ['find.answer', 'find.timeline', 'find.convert'] },
       { title: 'Thinking about buying something',
-        text: 'Search it before you spend Divines: Hold means it rose in most past leagues; check the timeline\'s worst league before buying.',
+        text: 'Search it before you spend {Us}: Hold means it rose in most past leagues; check the timeline\'s worst league before buying.',
         show: ['find.answer', 'find.timeline', 'find.links'] },
     ],
     related: [
@@ -155,7 +155,7 @@ export const PLAY_PAGES_EN: readonly PageHelp[] = [
       + 'filter to what you hold and act on each verdict.',
     cadence: 'when you have a question about a specific item, and once every few days to clear your stash',
     howTo: [
-      'Read the summary: how Divines themselves are expected to do over the span (league, span and rules come from the context bar).',
+      'Read the summary: how {Us} themselves are expected to do over the span (league, span and rules come from the context bar).',
       'Click a verdict pill (Buy, Sell now, …) to see only those rows.',
       'Tick "only what I hold" to go through your own stash item by item.',
       'Search by name, base or group; pick a kind (currency, uniques, bases).',
@@ -167,7 +167,7 @@ export const PLAY_PAGES_EN: readonly PageHelp[] = [
     steps: [
       { target: 'decide.summary', title: 'The span and the yardstick',
         text: 'The span runs from today\'s phase to your horizon unless the context bar picks another. The sell bar is the value below '
-          + 'which a trade is not worth your time. The first line says how Divines themselves do: that is the bar everything else must beat.' },
+          + 'which a trade is not worth your time. The first line says how {Us} themselves do: that is the bar everything else must beat.' },
       { target: 'decide.thresholds', title: 'Rules in force',
         text: 'The thresholds behind the verdicts: sell bar, leagues needed, agreement, the rise and fall that count, liquidity. They '
           + 'are one set for the whole site: change them under "Rules" in the context bar (saved to your profile when signed in).' },
@@ -176,7 +176,7 @@ export const PLAY_PAGES_EN: readonly PageHelp[] = [
           + 'at its start. Click a name above the chart to remove it; tick rows in the table to add up to eight.' },
       { target: 'decide.verdicts', title: 'Verdict filter',
         text: 'One pill per verdict with its count. Start with "Sell now" (things to get rid of) and "Buy" (rare: only when even the '
-          + 'worst past league beat Divines after costs). The line beside the pills says how that verdict is ranked.' },
+          + 'worst past league beat {Us} after costs). The line beside the pills says how that verdict is ranked.' },
       { target: 'decide.controls', title: 'Search and filters',
         text: 'Search names, bases or groups. "Kind" narrows to currency, uniques or non-unique bases. "only what I hold" shows only '
           + 'items on your Stash page.' },
@@ -196,11 +196,11 @@ export const PLAY_PAGES_EN: readonly PageHelp[] = [
           { target: 'decide.verdicts', title: 'Start with "Sell now"', text: 'These usually fall by your horizon. Sell them on the exchange, or list uniques in your Merchant tab.' },
           { target: 'decide.table', title: 'Read "Sell around" for holds', text: 'For "Hold, sell later" rows, the "Sell around" column tells you which phase to sell in. Note it and move on.' },
         ] },
-      { title: '"Is my Mageblood losing value faster than my Divines?"',
+      { title: '"Is my Mageblood losing value faster than my {Us}?"',
         text: 'Search for the item, tick it, and read the compare chart and the purchasing-power column.',
         show: [
           { target: 'decide.controls', title: 'Search it', text: 'Type the name. Uniques show their base type beside the name.' },
-          { target: 'decide.table', title: 'Tick it and read "Expected"', text: 'Positive = holding it beat holding Divines after costs; "Purchasing power" adds the Divine\'s own change. Tick the box to draw it.' },
+          { target: 'decide.table', title: 'Tick it and read "Expected"', text: 'Positive = holding it beat holding {Us} after costs; "Purchasing power" adds the {U1}\'s own change. Tick the box to draw it.' },
           { target: 'decide.compare', title: 'Compare the lines', text: 'The thick gold line is Divine. If your item\'s line sits below it by your horizon, Divines are the better store.' },
         ] },
       { title: 'A drop worth almost nothing',
@@ -310,9 +310,9 @@ export const PLAY_PAGES_EN: readonly PageHelp[] = [
     ],
     steps: [
       { target: 'stash.totals', title: 'Total wealth',
-        text: 'Value of everything with a current price, in Divines and Exalted. "oldest entry" shows when you last updated the stalest row.' },
+        text: 'Value of everything with a current price, in {Us} and Exalted. "oldest entry" shows when you last updated the stalest row.' },
       { target: 'stash.holdings', title: 'Holdings',
-        text: 'One row per item: quantity (editable), price and value in Divines, and the Decide verdict for it. Items without a price '
+        text: 'One row per item: quantity (editable), price and value in {Us}, and the Decide verdict for it. Items without a price '
           + 'show — and are left out of the total.' },
       { target: 'stash.verdicts', title: 'Verdicts for everything you hold',
         text: 'Opens Decide filtered to your holdings: sell now, hold, store or vendor, with the reason for each.' },

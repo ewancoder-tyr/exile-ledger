@@ -19,21 +19,22 @@ import { SparklineComponent } from '../shared/sparkline.component';
 import { PageHelpComponent } from '../help/page-help.component';
 import { TermDirective } from '../help/tip';
 import { dict, plural } from '../core/i18n';
+import { IN_CHAOS, IN_EX, O, U } from '../core/unit';
 
 const T = dict({
   en: {
     col: {
-      name: 'Item', category: 'Category', vol24hDiv: 'Vol 24h (Div)', hoursTraded24h: 'Hrs traded', stock: 'Stock', stockChg24h: 'Stock 24h',
+      name: 'Item', category: 'Category', vol24hDiv: 'Vol 24h ({U})', hoursTraded24h: 'Hrs traded', stock: 'Stock', stockChg24h: 'Stock 24h',
       confidence: 'Price conf.', dropLevel: 'Drop lvl', priorExpected: 'Expected', priorConf: 'Confidence', priorMedian: 'Median',
       priorAgree: 'Agree', priorRange: 'Prior range', spark: '7d chart', h1: '1h', h24: '24h', d7: '7d',
     },
     tip: {
       hoursTraded24h: 'Hours with trades in the last 24', stock: 'Listed stock', zValue: 'Robust z-score of price against its own recent history',
       rsi14: 'RSI(14) on hourly prices', confidence: 'Price confidence 0–1', dropLevel: 'Item level it starts dropping at',
-      priorExpected: 'The shared headline, the same on Decide, Today and Where to hold: past leagues\' median move in Div over the span, pulled towards 0 when few leagues agree, after the round-trip cost',
+      priorExpected: 'The shared headline, the same on Decide, Today and Where to hold: past leagues\' median move in {U} over the span, pulled towards 0 when few leagues agree, after the round-trip cost',
       priorConf: 'high: 4+ leagues, 80%+ agree · medium: 3+ leagues, 60%+ agree · low: less',
-      priorMedian: 'Raw median return in Div over past leagues over the span, before costs and before allowing for few leagues',
-      priorAgree: 'Past leagues agreeing with the median\'s sign (k/n)', priorRange: 'Worst..best past league, in Div',
+      priorMedian: 'Raw median return in {U} over past leagues over the span, before costs and before allowing for few leagues',
+      priorAgree: 'Past leagues agreeing with the median\'s sign (k/n)', priorRange: 'Worst..best past league, in {U}',
     },
     preset: { liquidMovers: 'Liquid movers', cheap: 'Cheap vs lifecycle', falling: 'Falling into horizon', oversold: 'Oversold, liquid' },
     title: 'Market',
@@ -46,8 +47,8 @@ const T = dict({
     searchPh: 'item name',
     category: 'Category',
     all: 'all',
-    minVolNote: 'Hides items that traded less than this many Divines in the last 24 hours. In Focus mode the rules\' liquidity line (context bar) applies on top.',
-    minVol: 'Min 24h volume (Div)',
+    minVolNote: 'Hides items that traded less than this many {Us} in the last 24 hours. In Focus mode the rules\' liquidity line (context bar) applies on top.',
+    minVol: 'Min 24h volume ({U})',
     groupBy: 'group by category',
     columns: 'columns',
     full: ', Full',
@@ -74,28 +75,28 @@ const T = dict({
     excluded: (n: number) => `${n} league(s) left out for suspect data`,
     shareAgreeing: 'share agreeing: ',
     noMatch: 'no items match the filters',
-    foot1: 'Prices are hourly VWAPs from the official Currency Exchange history, at least an hour old. Divine Orb\'s Div price is always 1; see its Ex column.',
+    foot1: 'Prices are hourly VWAPs from the official Currency Exchange history, at least an hour old. The {U1} Orb\'s {U} price is always 1; see its {O} column.',
     foot2: 'The prior columns are what this item did over the same stretch of past leagues: a prior, not a forecast. Expected is the same number Decide, Today and Where to hold show for the item.',
-    focusWhy: (n: number) => `traded under ${n} Div in 24h, the rules' liquidity line`,
+    focusWhy: (n: number) => `traded under ${n} {U} in 24h, the rules' liquidity line`,
     noPrior: 'no lifecycle prior for this item and span',
     priorTip: (from: string, to: string, exp: string, conf: string, med: string, n: number, lo: string, hi: string, excl: number) =>
-      `${from} → ${to}: expected ${exp} (${conf} confidence); raw median ${med} in Div over ${n} league(s), `
+      `${from} → ${to}: expected ${exp} (${conf} confidence); raw median ${med} in {U} over ${n} league(s), `
       + `worst..best ${lo}..${hi}` + (excl > 0 ? `; ${excl} league(s) left out for suspect data` : ''),
     conf: (c: string) => c,
   },
   ru: {
     col: {
-      name: 'Предмет', category: 'Категория', vol24hDiv: 'Объём 24ч (Div)', hoursTraded24h: 'Часы сделок', stock: 'Запас', stockChg24h: 'Запас 24ч',
+      name: 'Предмет', category: 'Категория', vol24hDiv: 'Объём 24ч ({U})', hoursTraded24h: 'Часы сделок', stock: 'Запас', stockChg24h: 'Запас 24ч',
       confidence: 'Надёжн. цены', dropLevel: 'Ур. дропа', priorExpected: 'Ожидаемое', priorConf: 'Уверенность', priorMedian: 'Медиана',
       priorAgree: 'Согласны', priorRange: 'Диапазон приора', spark: 'График 7д', h1: '1ч', h24: '24ч', d7: '7д',
     },
     tip: {
       hoursTraded24h: 'Часов со сделками за последние 24', stock: 'Выставленный запас', zValue: 'Устойчивый z-score цены относительно её собственной недавней истории',
       rsi14: 'RSI(14) по часовым ценам', confidence: 'Надёжность цены 0–1', dropLevel: 'Уровень предмета, с которого он начинает выпадать',
-      priorExpected: 'Общий главный показатель, тот же на страницах «Решить», «Сегодня» и «Где хранить»: медианное изменение в Div за период по прошлым лигам, сдвинутое к 0, когда согласны немногие лиги, после стоимости покупки и продажи',
+      priorExpected: 'Общий главный показатель, тот же на страницах «Решить», «Сегодня» и «Где хранить»: медианное изменение в {U} за период по прошлым лигам, сдвинутое к 0, когда согласны немногие лиги, после стоимости покупки и продажи',
       priorConf: 'высокая: 4+ лиги, согласны 80%+ · средняя: 3+ лиги, согласны 60%+ · низкая: меньше',
-      priorMedian: 'Сырая медианная доходность в Div по прошлым лигам за период, до издержек и без поправки на малое число лиг',
-      priorAgree: 'Прошлые лиги, согласные со знаком медианы (k/n)', priorRange: 'Худшая..лучшая прошлая лига, в Div',
+      priorMedian: 'Сырая медианная доходность в {U} по прошлым лигам за период, до издержек и без поправки на малое число лиг',
+      priorAgree: 'Прошлые лиги, согласные со знаком медианы (k/n)', priorRange: 'Худшая..лучшая прошлая лига, в {U}',
     },
     preset: { liquidMovers: 'Ликвидные движения', cheap: 'Дёшево по циклу лиги', falling: 'Падают к горизонту', oversold: 'Перепроданы, ликвидны' },
     title: 'Рынок',
@@ -108,8 +109,8 @@ const T = dict({
     searchPh: 'название предмета',
     category: 'Категория',
     all: 'все',
-    minVolNote: 'Скрывает предметы с оборотом меньше этого числа Divine за последние 24 часа. В режиме «Фокус» поверх действует порог ликвидности из правил (панель контекста).',
-    minVol: 'Мин. объём 24ч (Div)',
+    minVolNote: 'Скрывает предметы с оборотом меньше этого числа {U1} за последние 24 часа. В режиме «Фокус» поверх действует порог ликвидности из правил (панель контекста).',
+    minVol: 'Мин. объём 24ч ({U})',
     groupBy: 'группировать по категории',
     columns: 'столбцы',
     full: ', все данные',
@@ -136,12 +137,12 @@ const T = dict({
     excluded: (n) => `${plural(n, 'исключена', 'исключены', 'исключено')} ${n} ${plural(n, 'лига', 'лиги', 'лиг')} из-за подозрительных данных`,
     shareAgreeing: 'доля согласных: ',
     noMatch: 'нет предметов под эти фильтры',
-    foot1: 'Цены — часовые VWAP из официальной истории биржи валют (CX), им минимум час. Цена Divine Orb в Div всегда 1; смотрите её столбец Ex.',
+    foot1: 'Цены — часовые VWAP из официальной истории биржи валют (CX), им минимум час. Цена {U1} Orb в {U} всегда 1; смотрите её столбец {O}.',
     foot2: 'Столбцы приора показывают, что этот предмет делал на том же отрезке прошлых лиг: это приор, а не прогноз. Ожидаемое — то же число, что показывают для предмета страницы «Решить», «Сегодня» и «Где хранить».',
-    focusWhy: (n) => `оборот меньше ${n} Div за 24ч, порог ликвидности из правил`,
+    focusWhy: (n) => `оборот меньше ${n} {U} за 24ч, порог ликвидности из правил`,
     noPrior: 'для этого предмета и периода нет приора по циклу лиги',
     priorTip: (from, to, exp, conf, med, n, lo, hi, excl) =>
-      `${from} → ${to}: ожидаемое ${exp} (уверенность: ${conf}); сырая медиана ${med} в Div по ${n} ${plural(n, 'лиге', 'лигам', 'лигам')}, `
+      `${from} → ${to}: ожидаемое ${exp} (уверенность: ${conf}); сырая медиана ${med} в {U} по ${n} ${plural(n, 'лиге', 'лигам', 'лигам')}, `
       + `худшая..лучшая ${lo}..${hi}` + (excl > 0 ? `; ${plural(excl, 'исключена', 'исключены', 'исключено')} ${excl} ${plural(excl, 'лига', 'лиги', 'лиг')} из-за подозрительных данных` : ''),
     conf: (c) => ({ high: 'высокая', medium: 'средняя', low: 'низкая' } as Record<string, string>)[c] ?? c,
   },
@@ -167,7 +168,7 @@ function confRank(c: string | null | undefined): number | null { return c === 'h
 interface ColDef { key: Col; label: string; num?: boolean; tip?: string; fixed?: boolean; term?: string; noise?: boolean; prior?: boolean }
 const COLUMNS: readonly ColDef[] = [
   { key: 'name', label: T.col.name, fixed: true }, { key: 'category', label: T.col.category },
-  { key: 'priceDiv', label: 'Div', term: 'div', num: true }, { key: 'priceEx', label: 'Ex', term: 'ex', num: true },
+  { key: 'priceDiv', label: U, term: U.toLowerCase(), num: true }, { key: 'priceEx', label: O, term: O.toLowerCase(), num: true },
   { key: 'chg1h', label: T.col.h1, term: 'chg', num: true, noise: true }, { key: 'chg24h', label: T.col.h24, term: 'chg', num: true }, { key: 'chg7d', label: T.col.d7, term: 'chg', num: true },
   { key: 'vol24hDiv', label: T.col.vol24hDiv, term: 'vol24h', num: true },
   { key: 'hoursTraded24h', label: T.col.hoursTraded24h, term: 'hoursTraded', num: true, noise: true, tip: T.tip.hoursTraded24h },
@@ -188,10 +189,10 @@ const COL_KEYS = COLUMNS.map((c) => c.key);
 
 const DEFAULT: ViewState = { q: '', cat: '', minVol: 0, filters: [], sort: 'vol24hDiv', dir: 'desc', cols: null, group: false };
 const PRESETS: readonly SavedView[] = [
-  { name: T.preset.liquidMovers, state: { q: '', cat: '', minVol: 0, filters: [{ field: 'vol24hDiv', op: '>=', value: 50 }], sort: 'absChg24h', dir: 'desc' } },
+  { name: T.preset.liquidMovers, state: { q: '', cat: '', minVol: 0, filters: [{ field: 'vol24hDiv', op: '>=', value: IN_EX ? 10_000 : IN_CHAOS ? 1_000 : 50 }], sort: 'absChg24h', dir: 'desc' } },
   { name: T.preset.cheap, state: { q: '', cat: '', minVol: 0, filters: [{ field: 'priorExpected', op: '>=', value: 20 }, { field: 'priorAgree', op: '>=', value: 0.6 }], sort: 'priorExpected', dir: 'desc' } },
   { name: T.preset.falling, state: { q: '', cat: '', minVol: 0, filters: [{ field: 'priorExpected', op: '<=', value: -15 }], sort: 'priorExpected', dir: 'asc' } },
-  { name: T.preset.oversold, state: { q: '', cat: '', minVol: 0, filters: [{ field: 'rsi14', op: '<=', value: 30 }, { field: 'vol24hDiv', op: '>=', value: 10 }], sort: 'rsi14', dir: 'asc' } },
+  { name: T.preset.oversold, state: { q: '', cat: '', minVol: 0, filters: [{ field: 'rsi14', op: '<=', value: 30 }, { field: 'vol24hDiv', op: '>=', value: IN_EX ? 2_000 : IN_CHAOS ? 200 : 10 }], sort: 'rsi14', dir: 'asc' } },
 ];
 const LS_COLS = 'exile-ledger.market.cols';
 const LS_VIEWS = 'exile-ledger.market.views';
@@ -425,11 +426,11 @@ export class MarketPage {
   /** Focus mode also drops markets thinner than the rules' liquidity line. */
   private readonly filtered = computed(() => {
     const rows = this.matching();
-    const line = this.view.focus() ? this.view.rules()?.minVolDiv ?? 0 : 0;
+    const line = this.view.focus() ? this.view.minVol() : 0;
     return line > 0 ? rows.filter((s) => (s.row.vol24hDiv ?? 0) >= line) : rows;
   });
   protected readonly focusHidden = computed(() => this.matching().length - this.filtered().length);
-  protected readonly focusWhy = computed(() => T.focusWhy(this.view.rules()?.minVolDiv ?? 0));
+  protected readonly focusWhy = computed(() => T.focusWhy(this.view.minVol()));
   protected readonly rows = this.sort.apply(this.filtered, ACCESSORS);
 
   protected readonly collapsed = signal<ReadonlySet<string>>(new Set());

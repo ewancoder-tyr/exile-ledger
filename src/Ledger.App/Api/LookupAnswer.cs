@@ -18,7 +18,7 @@ public sealed partial class PlayerApi
     private static LookupAnswerDto Answer(Ctx ctx, DecideDto d, DecideRowDto row, double? price, ItemText? parsed, LootEntryDto? loot, UniqueRowDto? unique,
         IReadOnlyList<LookupMoveDto> moves, CompareDto? compare, StoreDto? store, IReadOnlyList<DecideRowDto> rows, double? stackValue, bool isDivine, int? exId, int? chaosId, int? divId)
     {
-        var ex = d.ExPerDiv;
+        var ex = d.Rates();
         var decision = Enum.TryParse<Decision>(row.Decision, out var dv) ? dv : Decision.Check;
         var action = decision switch
         {
@@ -54,12 +54,13 @@ public sealed partial class PlayerApi
             : price is null
                 ? Loc.T("No price feed for this, so the timeline shows past leagues' move only: price it on the trade site.",
                     "Цен на это нет, поэтому показано только движение в прошлых лигах: цену смотрите на сайте торговли.")
-                : Loc.T("Projected = today's price × past leagues' median move in Divines to that phase (worst..best league in brackets). A prior from few leagues, not a forecast.",
-                    "Прогноз = сегодняшняя цена × медианное движение в Divine в прошлых лигах до этой фазы (в скобках худшая..лучшая лига). Приор по немногим лигам, а не прогноз.");
+                : Loc.T($"Projected = today's price × past leagues' median move in {Unit.Plural} to that phase (worst..best league in brackets). A prior from few leagues, not a forecast.",
+                    $"Прогноз = сегодняшняя цена × медианное движение в {Unit.One} в прошлых лигах до этой фазы (в скобках худшая..лучшая лига). Приор по немногим лигам, а не прогноз.");
 
         var headline = action switch
         {
-            "sell" when isDivine => Loc.T("Keep it: the Divine is the yardstick", "Оставьте: Divine — мерило"),
+            _ when isDivine && !Unit.IsDiv => Loc.T("Keep only what you will spend soon", "Держите столько, сколько скоро потратите"),
+            "sell" when isDivine => Loc.T($"Keep it: {Unit.One} is the yardstick", $"Оставьте: {Unit.One} — мерило"),
             "sell" when decision == Decision.Sell => Loc.T("Sell it when convenient: no reason to wait", "Продайте, когда удобно: ждать незачем"),
             "sell" => Loc.T("Sell it now", "Продайте сейчас"),
             "vendor" => Loc.T("Sell it to a vendor (NPC)", "Продайте торговцу (NPC)"),
@@ -93,7 +94,7 @@ public sealed partial class PlayerApi
     /// reference rules for bases. Below the sell bar or with no demand it goes to an NPC.</summary>
     private static (string Where, string Text) Where(DecideDto d, DecideRowDto row, string action, LootEntryDto? loot, UniqueRowDto? unique)
     {
-        var ex = d.ExPerDiv;
+        var ex = d.Rates();
         var bar = Loot.Price(d.MinSellDiv, ex);
         if (action == "vendor")
             return ("npc", row.Kind switch
@@ -108,7 +109,7 @@ public sealed partial class PlayerApi
             });
         if (row.Kind == "currency")
         {
-            var vol = row.Vol24hDiv is { } v ? Loc.T($"{v:0} Div traded a day", $"оборот {v:0} Div в день") : Loc.T("no recent volume", "нет оборота за последнее время");
+            var vol = row.Vol24hDiv is { } v ? Loc.T($"{v:0} {Unit.Short} traded a day", $"оборот {v:0} {Unit.Short} в день") : Loc.T("no recent volume", "нет оборота за последнее время");
             if (row.PriceDiv is null)
                 return ("exchange", Loc.T("Players, on the Currency Exchange, once someone trades it: past leagues barely traded it this early, so expect to wait.",
                     "Игрокам, на бирже валют, когда им начнут торговать: в прошлых лигах так рано им почти не торговали, так что придётся подождать."));
@@ -154,7 +155,7 @@ public sealed partial class PlayerApi
         if (price is null)
             return ([], Loc.T("No price at this league age, so there is nothing to compare it with yet.", "В этом возрасте лиги цены нет, так что сравнивать пока не с чем."));
         var own = isDivine ? 0 : store.Rows.FirstOrDefault(r => r.ItemId == row.ItemId)?.Expected ?? row.Expected ?? 0;
-        var anchors = new[] { divId, exId, chaosId };
+        var anchors = store.Rows.Where(r => r.Anchor).Select(r => (int?)r.ItemId).ToArray();
         var value = stackValue ?? price;
         LookupConvertDto To(StoreRowDto r)
         {
@@ -172,8 +173,8 @@ public sealed partial class PlayerApi
         string note = better.Count == 0
             ? Loc.T($"Nothing liquid held value better than {row.Name} over {span}: if you sell it, it is only to spend the proceeds. Divine, Exalted and Chaos are shown for scale.",
                 $"Ничто ликвидное не сохраняло стоимость лучше, чем {row.Name}, за период {span}: продавать стоит, только чтобы потратить. Divine, Exalted и Chaos показаны для сравнения.")
-            : Loc.T($"If you sell it, convert into what held value most safely over {span}: it never lost against Divines after costs, safest (best worst league) first; the same numbers as Where to hold. Divine, Exalted and Chaos are always shown; greyed ones held value worse than {row.Name}. Spread it: at most a fifth of your wealth per item.",
-                $"Если продаёте, меняйте на то, что надёжнее всего сохраняло стоимость за период {span}: ни разу не проиграло Divine после издержек, самое надёжное (лучшая худшая лига) первым; те же числа, что в «Где хранить». Divine, Exalted и Chaos показаны всегда; серые сохраняли стоимость хуже, чем {row.Name}. Распределяйте: не больше пятой части капитала в один предмет.");
+            : Loc.T($"If you sell it, convert into what held value most safely over {span}: it never lost against {Unit.Plural} after costs, safest (best worst league) first; the same numbers as Where to hold. Divine, Exalted and Chaos are always shown; greyed ones held value worse than {row.Name}. Spread it: at most a fifth of your wealth per item.",
+                $"Если продаёте, меняйте на то, что надёжнее всего сохраняло стоимость за период {span}: ни разу не проиграло {Unit.One} после издержек, самое надёжное (лучшая худшая лига) первым; те же числа, что в «Где хранить». Divine, Exalted и Chaos показаны всегда; серые сохраняли стоимость хуже, чем {row.Name}. Распределяйте: не больше пятой части капитала в один предмет.");
         return (list, note);
     }
 }

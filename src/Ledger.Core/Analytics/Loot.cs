@@ -21,7 +21,8 @@ public sealed record LootCandidate(
     string? Key = null, bool Corrupted = false);
 
 /// <param name="Source">Where it drops, for exchange items ("campaign, area level 35+", "endgame: Omens").</param>
-public sealed record LootEntry(LootCandidate Item, LootVerdict Verdict, double ValueEx, string? Suspect, string Note, string? Source = null);
+public sealed record LootEntry(LootCandidate Item, LootVerdict Verdict, double ValueEx, string? Suspect, string Note, string? Source = null,
+    double ValueOther = 0);
 
 /// <summary>Where an exchange item can drop.</summary>
 /// <param name="Campaign">It can drop in ordinary areas, including the campaign (subject to <paramref name="MinLevel"/>).</param>
@@ -78,10 +79,10 @@ public static class Loot
     public const int HighValueMinListings = 20;
 
     /// <summary>Why a unique's listing-based price is not trusted, or null.</summary>
-    public static string? UniqueSuspect(int? listings, double valueDiv) => listings switch
+    public static string? UniqueSuspect(int? listings, double value, double perDiv = 1) => listings switch
     {
         { } n when n < MinListings => Loc.T($"only {n} listing{(n == 1 ? "" : "s")}", $"всего {n} {Loc.Plural(n, "лот", "лота", "лотов")}"),
-        { } n when n < HighValueMinListings && valueDiv >= HighValueDiv => Loc.T($"{valueDiv:0} Div on only {n} listings", $"{valueDiv:0} Div всего на {n} {Loc.Plural(n, "лоте", "лотах", "лотах")}"),
+        { } n when n < HighValueMinListings && value >= HighValueDiv * perDiv => Loc.T($"{value:0} {Unit.Short} on only {n} listings", $"{value:0} {Unit.Short} всего на {n} {Loc.Plural(n, "лоте", "лотах", "лотах")}"),
         _ => null,
     };
 
@@ -97,7 +98,7 @@ public static class Loot
     /// slack, and exchange items that drop in ordinary areas up to that level (<see cref="DropSources"/>). Without a level
     /// (filter, price check) everything is kept.
     /// </summary>
-    public static List<LootEntry> Classify(IEnumerable<LootCandidate> candidates, PlayerProfile profile, double exPerDiv)
+    public static List<LootEntry> Classify(IEnumerable<LootCandidate> candidates, PlayerProfile profile, Rates rates)
     {
         var result = new List<LootEntry>();
         foreach (var c in candidates)
@@ -114,8 +115,8 @@ public static class Loot
                 }
                 else if (source is { } s && (!s.Campaign || (s.MinLevel ?? 0) > lvl + PlayerProfile.LootLevelSlack)) continue;
             }
-            var valueEx = c.ValueDiv * exPerDiv;
-            var suspect = c.Kind == LootKind.Unique ? UniqueSuspect(c.Listings, c.ValueDiv) : null;
+            var valueEx = Unit.ToEx(c.ValueDiv, rates);
+            var suspect = c.Kind == LootKind.Unique ? UniqueSuspect(c.Listings, c.ValueDiv, Unit.PerDiv(rates)) : null;
             LootVerdict verdict;
             string note;
             if (c.Kind == LootKind.Currency && c.ExpectedMove is { } m && m >= KeepMove)
@@ -127,8 +128,8 @@ public static class Loot
             {
                 verdict = LootVerdict.SellToPlayers;
                 note = c.Kind == LootKind.Unique
-                    ? Loc.T($"list in your Merchant tab at ≈ {Price(c.ValueDiv, exPerDiv)}", $"выставьте во вкладке торговца (Merchant tab) за ≈ {Price(c.ValueDiv, exPerDiv)}")
-                    : Loc.T($"sell on the Currency Exchange ≈ {Price(c.ValueDiv, exPerDiv)} each", $"продайте на бирже валют по ≈ {Price(c.ValueDiv, exPerDiv)} за штуку");
+                    ? Loc.T($"list in your Merchant tab at ≈ {Price(c.ValueDiv, rates)}", $"выставьте во вкладке торговца (Merchant tab) за ≈ {Price(c.ValueDiv, rates)}")
+                    : Loc.T($"sell on the Currency Exchange ≈ {Price(c.ValueDiv, rates)} each", $"продайте на бирже валют по ≈ {Price(c.ValueDiv, rates)} за штуку");
                 if (c.Kind == LootKind.Currency && c.ExpectedMove is { } fall && fall <= -KeepMove)
                     note += Loc.T($"; sell soon, usually {Pct(fall)} by {c.ExpectedHorizon}", $"; продайте поскорее, обычно {Pct(fall)} к горизонту ({c.ExpectedHorizon})");
                 else if (c.Change7d is { } ch && ch <= -0.3)
@@ -146,16 +147,21 @@ public static class Loot
                     ? Loc.T("price not trusted (too few listings): check the trade site by hand", "цене нельзя доверять (слишком мало лотов): проверьте сайт торговли вручную")
                     : Loc.T("vendor it", "продайте торговцу");
             }
-            result.Add(new(c, verdict, valueEx, suspect, note, source?.Label));
+            result.Add(new(c, verdict, valueEx, suspect, note, source?.Label, Unit.Other(c.ValueDiv, rates)));
         }
         return result.OrderBy(e => e.Verdict).ThenByDescending(e => e.Item.ValueDiv).ToList();
     }
 
-    /// <summary>"2.5 Div" when worth a Divine or more, else "37 Ex".</summary>
-    public static string Price(double div, double exPerDiv) =>
-        div >= 1 || exPerDiv <= 0
-            ? $"{div.ToString(div >= 100 ? "0" : "0.#", CultureInfo.InvariantCulture)} Div"
-            : $"{(div * exPerDiv).ToString(div * exPerDiv >= 10 ? "0" : "0.#", CultureInfo.InvariantCulture)} Ex";
+    /// <summary>A value in the current unit as text: in Divines "2.5 Div" when worth a Divine or more, else "37 Ex"; in Exalted
+    /// or Chaos always in that unit.</summary>
+    public static string Price(double value, Rates rates)
+    {
+        static string N(double v, string big) => v.ToString(v >= 10 ? big : v >= 1 ? "0.#" : "0.##", CultureInfo.InvariantCulture);
+        if (!Unit.IsDiv) return $"{N(value, "0")} {Unit.Short}";
+        if (value >= 1 || rates.ExPerDiv is not > 0) return $"{value.ToString(value >= 100 ? "0" : "0.#", CultureInfo.InvariantCulture)} Div";
+        var ex = value * rates.ExPerDiv.Value;
+        return $"{ex.ToString(ex >= 10 ? "0" : "0.#", CultureInfo.InvariantCulture)} Ex";
+    }
 
     private static string Pct(double v) => v.ToString("+0%;-0%;0%", CultureInfo.InvariantCulture);
 }
@@ -178,9 +184,9 @@ public static class LootFilter
     /// </summary>
     /// <param name="overrides">Hand-set lower bounds in Div for T1, T2 and T3 (Scalpel's economy-audit sliders); a null keeps
     /// the level's default. Kept in order: a lower tier never starts above the one over it.</param>
-    public static Tier[] TiersFor(int? characterLevel, (double? T1, double? T2, double? T3) overrides = default)
+    public static Tier[] TiersFor(int? characterLevel, (double? T1, double? T2, double? T3) overrides = default, double perDiv = 1)
     {
-        var (t1, t2, t3) = DefaultBounds(characterLevel);
+        var (t1, t2, t3) = DefaultBounds(characterLevel, perDiv);
         t1 = Valid(overrides.T1) ?? t1;
         t2 = Math.Min(Valid(overrides.T2) ?? t2, t1);
         t3 = Math.Min(Valid(overrides.T3) ?? t3, t2);
@@ -194,12 +200,16 @@ public static class LootFilter
     }
 
     /// <summary>The level's default lower bounds in Div for T1, T2 and T3.</summary>
-    public static (double T1, double T2, double T3) DefaultBounds(int? characterLevel) => characterLevel switch
+    public static (double T1, double T2, double T3) DefaultBounds(int? characterLevel, double perDiv = 1)
     {
-        null or < 65 => (2.0, 0.5, 0.1),
-        < 80 => (5.0, 1.0, 0.2),
-        _ => (5.0, 1.0, 0.5),
-    };
+        var (t1, t2, t3) = characterLevel switch
+        {
+            null or < 65 => (2.0, 0.5, 0.1),
+            < 80 => (5.0, 1.0, 0.2),
+            _ => (5.0, 1.0, 0.5),
+        };
+        return perDiv == 1 ? (t1, t2, t3) : (Math.Round(t1 * perDiv), Math.Round(t2 * perDiv), Math.Round(t3 * perDiv));
+    }
 
     private static double? Valid(double? v) => v is { } x && double.IsFinite(x) && x > 0 ? x : null;
 
@@ -240,16 +250,16 @@ public static class LootFilter
 
     /// <param name="characterLevel">Sets the tiers (<see cref="TiersFor"/>); the entries themselves are never level-filtered.</param>
     public static string Generate(IReadOnlyList<LootEntry> entries, PlayerProfile profile, string league, DateTime generatedUtc, string? baseFilter,
-        string? priceBasis = null, int? characterLevel = null, (double? T1, double? T2, double? T3) tierOverrides = default)
+        string? priceBasis = null, int? characterLevel = null, (double? T1, double? T2, double? T3) tierOverrides = default, double perDiv = 1)
     {
-        var tiers = TiersFor(characterLevel, tierOverrides);
+        var tiers = TiersFor(characterLevel, tierOverrides, perDiv);
         var sb = new StringBuilder();
         sb.AppendLine(Loc.T($"# exile-ledger value layer — generated {generatedUtc:yyyy-MM-dd HH:mm} UTC for {league}",
             $"# exile-ledger: слой ценности — создан {generatedUtc:yyyy-MM-dd HH:mm} UTC для {league}"));
         if (priceBasis is not null) sb.AppendLine(Loc.T($"# Prices: {priceBasis}", $"# Цены: {priceBasis}"));
-        sb.AppendLine(Loc.T($"# Highlights drops worth at least {profile.LootMinEx:0} Ex (sell to players, do not vendor); from {tiers[2].MinDiv:0.##} Div with a beam and a sound" +
+        sb.AppendLine(Loc.T($"# Highlights drops worth at least {profile.LootMinEx:0} Ex (sell to players, do not vendor); from {tiers[2].MinDiv:0.##} {Unit.Short} with a beam and a sound" +
                      $" (tiers for {(characterLevel is { } cl ? $"level {cl}" : "the campaign: no level set")}). Prices change: regenerate daily.",
-            $"# Подсвечивает дроп дороже {profile.LootMinEx:0} Ex (продавайте игрокам, не торговцу); от {tiers[2].MinDiv:0.##} Div с лучом и звуком" +
+            $"# Подсвечивает дроп дороже {profile.LootMinEx:0} Ex (продавайте игрокам, не торговцу); от {tiers[2].MinDiv:0.##} {Unit.Short} с лучом и звуком" +
                      $" (уровни для {(characterLevel is { } rl ? $"уровня {rl}" : "кампании: уровень не задан")}). Цены меняются: создавайте фильтр заново каждый день."));
         sb.AppendLine(Loc.T("# Advice only. This product isn't affiliated with or endorsed by Grinding Gear Games in any way.",
             "# Только советы. This product isn't affiliated with or endorsed by Grinding Gear Games in any way. (Этот продукт никак не связан с Grinding Gear Games и не одобрен ею.)"));
@@ -276,7 +286,7 @@ public static class LootFilter
             var upper = i == 0 ? double.MaxValue : tiers[i - 1].MinDiv;
             var names = items.Where(x => x.value >= t.MinDiv && x.value < upper).Select(x => x.name).Distinct().OrderBy(n => n, StringComparer.Ordinal).ToList();
             if (names.Count == 0) continue;
-            sb.AppendLine($"Show # exile-ledger {title} {t.Name} (≥ {(t.MinDiv > 0 ? t.MinDiv + " Div" : Loc.T("your sell threshold", "ваш порог продажи"))})");
+            sb.AppendLine($"Show # exile-ledger {title} {t.Name} (≥ {(t.MinDiv > 0 ? t.MinDiv + " " + Unit.Short : Loc.T("your sell threshold", "ваш порог продажи"))})");
             if (condition is not null) sb.AppendLine($"    {condition}");
             sb.AppendLine($"    BaseType == {string.Join(' ', names.Select(Quote))}");
             sb.AppendLine($"    SetFontSize {t.FontSize}");

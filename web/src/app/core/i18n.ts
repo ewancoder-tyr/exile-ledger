@@ -4,6 +4,8 @@
 // The language is read once when the page loads and stays fixed for the page's lifetime: switching stores the pick
 // and reloads, so every API answer (which carries server-written sentences) is fetched again in the new language.
 
+import { fillUnits } from './unit';
+
 export type Lang = 'en' | 'ru';
 export const LANGS: readonly Lang[] = ['en', 'ru'];
 export const LANG_KEY = 'exile-ledger.lang';
@@ -37,11 +39,13 @@ export function setLang(lang: Lang): void {
  * the Russian object has exactly the English one's keys and value types (strings, or functions with the same
  * parameters), so a missing translation is a build error.
  *
+ * Unit placeholders ({U}, {O}, {Us}, {U1}, {O1}; see unit.ts) are filled in, so one text serves both units.
+ *
  *   const T = dict({ en: { title: 'Today', startsIn: (t: string) => `starts in ${t}` },
  *                    ru: { title: 'Сегодня', startsIn: (t) => `начнётся через ${t}` } });
  */
 export function dict<T extends object>(d: { en: T; ru: NoInfer<T> }): T {
-  return RU ? d.ru : d.en;
+  return fillUnits(RU ? d.ru : d.en);
 }
 
 /** One-off text without a dictionary. Prefer `dict` when a file has more than a few strings. */

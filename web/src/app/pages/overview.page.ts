@@ -12,6 +12,7 @@ import { AdvicePanelComponent } from '../shared/advice-panel.component';
 import { PageHelpComponent } from '../help/page-help.component';
 import { TermDirective } from '../help/tip';
 import { dict } from '../core/i18n';
+import { UNIT } from '../core/unit';
 
 const T = dict({
   en: {
@@ -28,15 +29,15 @@ const T = dict({
     bandNote: 'Shaded band: the range of past leagues on the same league day. Dashed line: their median.',
     bandLegend: 'band = past-league range, dashed = past-league median',
     activity: 'Activity',
-    activitySub: 'traded value per hour (Div) · active markets',
+    activitySub: 'traded value per hour ({U}) · active markets',
     movers: 'Movers',
-    moversNote: (w: string, min: number) => `change = median price over the last 6h vs. around ${w} ago · gainers/losers need ≥ ${min} Div traded per day and trades in ≥ ¼ of the hours`,
+    moversNote: (w: string, min: number) => `change = median price over the last 6h vs. around ${w} ago · gainers/losers need ≥ ${min} {U} traded per day and trades in ≥ ¼ of the hours`,
     gainers: 'Top gainers',
     losers: 'Top losers',
     volume: 'Volume leaders',
     descriptive: 'Descriptive only, not a recommendation.',
     current: 'current',
-    tradedPerHour: 'traded value / hour (Div)',
+    tradedPerHour: 'traded value / hour ({U})',
     activeMarkets: 'active markets',
     pastRange: 'past-league range',
     pastMedian: 'past median',
@@ -57,15 +58,15 @@ const T = dict({
     bandNote: 'Закрашенная полоса: диапазон прошлых лиг в тот же день лиги. Пунктир: их медиана.',
     bandLegend: 'полоса = диапазон прошлых лиг, пунктир = медиана прошлых лиг',
     activity: 'Активность',
-    activitySub: 'оборот в час (Div) · активные рынки',
+    activitySub: 'оборот в час ({U}) · активные рынки',
     movers: 'Движения цен',
-    moversNote: (w, min) => `изменение = медианная цена за последние 6ч против цены примерно ${w} назад · для роста/падения нужен оборот ≥ ${min} Div в день и сделки в ≥ ¼ часов`,
+    moversNote: (w, min) => `изменение = медианная цена за последние 6ч против цены примерно ${w} назад · для роста/падения нужен оборот ≥ ${min} {U} в день и сделки в ≥ ¼ часов`,
     gainers: 'Лидеры роста',
     losers: 'Лидеры падения',
     volume: 'Лидеры по объёму',
     descriptive: 'Только описание, не рекомендация.',
     current: 'текущая',
-    tradedPerHour: 'оборот / час (Div)',
+    tradedPerHour: 'оборот / час ({U})',
     activeMarkets: 'активные рынки',
     pastRange: 'диапазон прошлых лиг',
     pastMedian: 'прошлая медиана',
@@ -145,7 +146,7 @@ const T = dict({
           <button [class.on]="window() === w" (click)="window.set(w)">{{ t.win(w) }}</button>
         }
       </div>
-      <span class="muted">{{ t.moversNote(t.win(window()), ov()?.minVolDivPerDay ?? 5) }}</span>
+      <span class="muted">{{ t.moversNote(t.win(window()), minVol()) }}</span>
     </div>
     <div class="cols-3" data-help="overview.movers">
       <section class="panel">
@@ -170,6 +171,7 @@ export class OverviewPage {
   protected readonly mode = signal<TimeMode>('age');
   protected readonly sign = signClass;
   protected readonly t = T;
+  protected readonly minVol = computed(() => Math.round(this.ov()?.minVolDivPerDay ?? 5));
   protected readonly windows = MOVER_WINDOWS;
   protected readonly window = signal<MoverWindow>('24h');
 
@@ -186,7 +188,7 @@ export class OverviewPage {
   protected readonly curveChaosDiv = resource({ params: this.idIf('age'), loader: ({ params, abortSignal }) => this.api.curve(params, 'chaos_div', abortSignal) });
   protected readonly indexDivEx = resource({ params: this.idIf('calendar'), loader: ({ params, abortSignal }) => this.api.index(params, 'div_ex', abortSignal) });
   protected readonly indexChaosDiv = resource({ params: this.idIf('calendar'), loader: ({ params, abortSignal }) => this.api.index(params, 'chaos_div', abortSignal) });
-  protected readonly volume = resource({ params: this.id, loader: ({ params, abortSignal }) => this.api.index(params, 'volume_div', abortSignal) });
+  protected readonly volume = resource({ params: this.id, loader: ({ params, abortSignal }) => this.api.index(params, `volume_${UNIT}`, abortSignal) });
   protected readonly markets = resource({ params: this.id, loader: ({ params, abortSignal }) => this.api.index(params, 'markets_active', abortSignal) });
 
   protected hasEnvelope(c: CurveDto | null | undefined): boolean {

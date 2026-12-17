@@ -96,6 +96,14 @@ public static class Backtest
         return (predictions, picks, holds);
     }
 
+    /// <summary>The same leagues with prices counted in the current <see cref="Unit"/>: the price columns rotate into its roles
+    /// (<see cref="PhaseValue.InUnit"/>). Give <see cref="Run"/> the anchors in the same roles (<see cref="Unit.Roles"/>) and every
+    /// move, pick and hold is then measured against holding the unit. Volumes stay in Divines, as the liquidity bars are.</summary>
+    public static List<(int Id, IReadOnlyDictionary<int, IReadOnlyList<PhaseValue>> Items)> InUnit(
+        IEnumerable<(int Id, IReadOnlyDictionary<int, IReadOnlyList<PhaseValue>> Items)> leagues) =>
+        leagues.Select(l => (l.Id, (IReadOnlyDictionary<int, IReadOnlyList<PhaseValue>>)l.Items.ToDictionary(x => x.Key,
+            x => (IReadOnlyList<PhaseValue>)x.Value.Select(v => v.InUnit()).ToList()))).ToList();
+
     /// <summary>The held-out league's own move (fraction, in Div) between two phases, or null when either phase is
     /// missing or suspect.</summary>
     public static double? Actual(IReadOnlyList<PhaseValue> values, int from, int to)

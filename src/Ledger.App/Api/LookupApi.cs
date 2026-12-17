@@ -191,7 +191,8 @@ public sealed partial class PlayerApi
         var ctx = res.Ctx;
         var d = res.Dto;
         var rows = d.Rows;
-        var divId = await DivineIdAsync(ct);
+        // The yardstick: the Divine, or the Exalted Orb in the Exalt view.
+        var divId = await YardstickIdAsync(ct);
         var divineKey = divId is { } did ? $"c:{did}" : null;
         var isDivine = row.Key == divineKey;
         var nameLc = row.Name.ToLowerInvariant();
@@ -219,7 +220,8 @@ public sealed partial class PlayerApi
         else if (row.Kind == "base")
         {
             var ex = await ExaltedIdAsync(ct) is { } exId ? curMoves.GetValueOrDefault(exId) : null;
-            moves = BaseLifecycle.From(row.Group, ctx.From, ex);
+            var dv = await DivineIdAsync(ct) is { } dvId ? curMoves.GetValueOrDefault(dvId) : null;
+            moves = BaseLifecycle.From(row.Group, ctx.From, ex, dv);
             movesSource = BaseLifecycle.Source;
         }
         static double? F(double v) => double.IsFinite(v) ? v : null;
@@ -271,7 +273,7 @@ public sealed partial class PlayerApi
             if (row.Kind == "currency")
             {
                 if (cands.Currency.FirstOrDefault(c => c.ItemId == row.ItemId) is { } c)
-                    loot = ToDto(Loot.Classify([c], profile, cands.ExPerDiv)[0], null);
+                    loot = ToDto(Loot.Classify([c], profile, cands.Rates)[0], null);
             }
             else
             {
@@ -280,7 +282,7 @@ public sealed partial class PlayerApi
                                                     && (x.c.BaseType is null || string.Equals(x.c.BaseType, row.BaseType, StringComparison.OrdinalIgnoreCase))).ToList();
                 var pick = hits.OrderByDescending(x => x.c.Corrupted == wantCorrupted).ThenByDescending(x => x.c.Listings ?? 0).FirstOrDefault();
                 if (pick.c is not null)
-                    loot = WithPast(ToDto(Loot.Classify([pick.c], profile, cands.ExPerDiv)[0], pick.key), await UniquePriorsAsync(ctx, ct));
+                    loot = WithPast(ToDto(Loot.Classify([pick.c], profile, cands.Rates)[0], pick.key), await UniquePriorsAsync(ctx, ct));
             }
         }
 
@@ -315,9 +317,9 @@ public sealed partial class PlayerApi
         }).ToList();
 
     /// <summary>" · a full stack of 20 ≈ …" when the pasted text gives the stack's maximum (Exiled Exchange 2's stack value).</summary>
-    public static string FullStack(ItemText? parsed, double priceDiv, double exPerDiv) =>
+    public static string FullStack(ItemText? parsed, double priceDiv, Rates rates) =>
         parsed?.MaxStack is { } max && max > 1 && priceDiv > 0
-            ? Loc.T($" · a full stack of {max:0} ≈ {Loot.Price(priceDiv * max, exPerDiv)}", $" · полная стопка из {max:0} ≈ {Loot.Price(priceDiv * max, exPerDiv)}")
+            ? Loc.T($" · a full stack of {max:0} ≈ {Loot.Price(priceDiv * max, rates)}", $" · полная стопка из {max:0} ≈ {Loot.Price(priceDiv * max, rates)}")
             : "";
 
     /// <summary>How fast it trades and against what, from the exchange quotes of the last 24 hours (the overlays show poe.ninja's
@@ -347,7 +349,7 @@ public sealed partial class PlayerApi
     {
         var p = new List<LookupPointDto>();
         static string Pct(double? v) => v is { } x ? x.ToString("+0%;-0%;0%", CultureInfo.InvariantCulture) : "—";
-        var ex = d.ExPerDiv;
+        var ex = d.Rates();
         var basis = d.PriceBasis.TrimEnd('.');
 
         // The verdict itself heads the page (Row.Reason); the reading is everything around it.
@@ -411,10 +413,10 @@ public sealed partial class PlayerApi
                 var worst = usable.MinBy(m => m.Median!.Value)!;
                 var tgt = moves.FirstOrDefault(m => m.Target);
                 var text = best.Median > 0
-                    ? Loc.T($"Timing: past leagues were highest around {best.Label} ({Pct(best.Median)} in Divines from now, {best.N} leagues, {best.Agree:P0} agree)",
-                        $"Время: в прошлых лигах выше всего около фазы «{best.Label}» ({Pct(best.Median)} в Divine от текущего, {best.N} {Lg(best.N)}, согласны {best.Agree:P0})")
-                    : Loc.T($"Timing: past leagues only fell from here; lowest around {worst.Label} ({Pct(worst.Median)} in Divines)",
-                        $"Время: в прошлых лигах отсюда только падал; ниже всего около фазы «{worst.Label}» ({Pct(worst.Median)} в Divine)");
+                    ? Loc.T($"Timing: past leagues were highest around {best.Label} ({Pct(best.Median)} in {Unit.Plural} from now, {best.N} leagues, {best.Agree:P0} agree)",
+                        $"Время: в прошлых лигах выше всего около фазы «{best.Label}» ({Pct(best.Median)} в {Unit.One} от текущего, {best.N} {Lg(best.N)}, согласны {best.Agree:P0})")
+                    : Loc.T($"Timing: past leagues only fell from here; lowest around {worst.Label} ({Pct(worst.Median)} in {Unit.Plural})",
+                        $"Время: в прошлых лигах отсюда только падал; ниже всего около фазы «{worst.Label}» ({Pct(worst.Median)} в {Unit.One})");
                 if (best.Median > 0 && worst.Median < 0)
                     text += Loc.T($", lowest around {worst.Label} ({Pct(worst.Median)})", $", ниже всего около фазы «{worst.Label}» ({Pct(worst.Median)})");
                 if (tgt is { Median: not null })
@@ -431,14 +433,14 @@ public sealed partial class PlayerApi
         // 5. Against holding Divines: purchasing power over the span.
         if (row.VsBasket is { } vb && d.DivVsBasket is { } dvb)
             p.Add(new("power", isDivine
-                ? Loc.T($"Over {d.From} → {d.To} Divines usually {(dvb < 0 ? "lose" : "gain")} {Math.Abs(dvb):P0} of purchasing power: the yardstick everything else is measured against.",
-                    $"За период {d.From} → {d.To} Divine обычно {(dvb < 0 ? "теряет" : "прибавляет")} {Math.Abs(dvb):P0} покупательной способности: это мерило для всего остального.")
-                : Loc.T($"Purchasing power over {d.From} → {d.To}: {Pct(vb)} (Divines: {Pct(dvb)}). {(vb > dvb ? "It held value better than Divines." : "Divines held value better.")}",
-                    $"Покупательная способность за период {d.From} → {d.To}: {Pct(vb)} (Divine: {Pct(dvb)}). {(vb > dvb ? "Сохранял стоимость лучше Divine." : "Divine сохранял стоимость лучше.")}"),
+                ? Loc.T($"Over {d.From} → {d.To} {Unit.Plural} usually {(dvb < 0 ? "lose" : "gain")} {Math.Abs(dvb):P0} of purchasing power: the yardstick everything else is measured against.",
+                    $"За период {d.From} → {d.To} {Unit.One} обычно {(dvb < 0 ? "теряет" : "прибавляет")} {Math.Abs(dvb):P0} покупательной способности: это мерило для всего остального.")
+                : Loc.T($"Purchasing power over {d.From} → {d.To}: {Pct(vb)} ({Unit.Plural}: {Pct(dvb)}). {(vb > dvb ? $"It held value better than {Unit.Plural}." : $"{Unit.Plural} held value better.")}",
+                    $"Покупательная способность за период {d.From} → {d.To}: {Pct(vb)} ({Unit.One}: {Pct(dvb)}). {(vb > dvb ? $"Сохранял стоимость лучше {Unit.One}." : $"{Unit.One} сохранял стоимость лучше.")}"),
                 isDivine ? "info" : vb > dvb ? "good" : "info"));
         if (store is { Best: true } && !isDivine)
-            p.Add(new("store", Loc.T("Where to hold: the best store of value for this span (it beat Divines in every past league after costs). Keep at most a fifth of your wealth in it.",
-                "Где хранить: лучший способ сохранить стоимость за этот период (обыгрывал Divine в каждой прошлой лиге после издержек). Держите в нём не больше пятой части капитала."), "good"));
+            p.Add(new("store", Loc.T($"Where to hold: the best store of value for this span (it beat {Unit.Plural} in every past league after costs). Keep at most a fifth of your wealth in it.",
+                $"Где хранить: лучший способ сохранить стоимость за этот период (обыгрывал {Unit.One} в каждой прошлой лиге после издержек). Держите в нём не больше пятой части капитала."), "good"));
 
         // 6. Right now: the market's short-term move (reference only before launch: another league's last weeks).
         if (market is not null)
@@ -447,8 +449,8 @@ public sealed partial class PlayerApi
             var rsi = m.Rsi14 is > 70 ? Loc.T(" · steep rise lately (RSI over 70)", " · резкий рост в последнее время (RSI выше 70)")
                 : m.Rsi14 is < 30 ? Loc.T(" · steep fall lately (RSI under 30)", " · резкое падение в последнее время (RSI ниже 30)") : "";
             var pre = ctx.Dto.Pending ? Loc.T($" Before launch these numbers come from {marketLeague}: context only.", $" До старта это цифры {marketLeague}: только для справки.") : "";
-            p.Add(new("market", Loc.T($"Exchange now ({marketLeague}): 24h {Pct(m.Chg24h)}, 7d {Pct(m.Chg7d)}, {m.Vol24hDiv:0} Div traded in 24h, traded {m.HoursTraded24h} of 24 hours{rsi}.{pre}",
-                $"Биржа сейчас ({marketLeague}): 24ч {Pct(m.Chg24h)}, 7д {Pct(m.Chg7d)}, оборот {m.Vol24hDiv:0} Div за 24ч, торговался {m.HoursTraded24h} из 24 часов{rsi}.{pre}"), "info"));
+            p.Add(new("market", Loc.T($"Exchange now ({marketLeague}): 24h {Pct(m.Chg24h)}, 7d {Pct(m.Chg7d)}, {m.Vol24hDiv:0} {Unit.Short} traded in 24h, traded {m.HoursTraded24h} of 24 hours{rsi}.{pre}",
+                $"Биржа сейчас ({marketLeague}): 24ч {Pct(m.Chg24h)}, 7д {Pct(m.Chg7d)}, оборот {m.Vol24hDiv:0} {Unit.Short} за 24ч, торговался {m.HoursTraded24h} из 24 часов{rsi}.{pre}"), "info"));
         }
         if (unique is not null)
         {

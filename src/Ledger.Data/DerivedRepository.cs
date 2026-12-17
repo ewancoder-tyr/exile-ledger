@@ -249,14 +249,48 @@ public sealed class DerivedRepository(Db db)
         await w.CompleteAsync(ct);
     }
 
-    public async Task UpsertLatestAsync(int leagueId, IEnumerable<(int item, DateTime hour, string statJson, double[] spark)> rows, CancellationToken ct = default)
+    /// <summary>Whether the league has latest rows derived before the Exalted or Chaos signals existed.</summary>
+    public async Task<bool> MissingExSignalsAsync(int leagueId, CancellationToken ct = default)
+    {
+        await using var c = await db.OpenAsync(ct);
+        return await c.ExecuteScalarAsync<bool>(new CommandDefinition(
+            "SELECT EXISTS (SELECT 1 FROM item_latest WHERE league_id = @leagueId AND (signals_ex IS NULL OR signals_chaos IS NULL))", new { leagueId }, cancellationToken: ct));
+    }
+
+    /// <summary>Whether the long-term tables were built before they were also measured in Exalted and Chaos.</summary>
+    public async Task<bool> MissingExLongTermAsync(CancellationToken ct = default)
+    {
+        await using var c = await db.OpenAsync(ct);
+        return await c.ExecuteScalarAsync<bool>(new CommandDefinition(
+            "SELECT EXISTS (SELECT 1 FROM longterm_item) AND NOT EXISTS (SELECT 1 FROM longterm_item WHERE unit = 'chaos')", cancellationToken: ct));
+    }
+
+    /// <summary>Whether the lifecycle tables were built before they held Chaos prices.</summary>
+    public async Task<bool> MissingChaosLifecycleAsync(CancellationToken ct = default)
+    {
+        await using var c = await db.OpenAsync(ct);
+        return await c.ExecuteScalarAsync<bool>(new CommandDefinition(
+            "SELECT EXISTS (SELECT 1 FROM lifecycle_value) AND NOT EXISTS (SELECT 1 FROM lifecycle_value WHERE price_chaos > 0)", cancellationToken: ct));
+    }
+
+    public async Task SetExSignalsAsync(int leagueId, IReadOnlyCollection<(int item, string ex, string chaos)> rows, CancellationToken ct = default)
+    {
+        await using var c = await db.OpenAsync(ct);
+        await c.ExecuteAsync(new CommandDefinition("""
+            UPDATE item_latest l SET signals_ex = x.ex::jsonb, signals_chaos = x.chaos::jsonb FROM unnest(@items, @exs, @chaoss) AS x(item, ex, chaos)
+            WHERE l.league_id = @leagueId AND l.item_id = x.item
+            """, new { leagueId, items = rows.Select(r => r.item).ToArray(), exs = rows.Select(r => r.ex).ToArray(), chaoss = rows.Select(r => r.chaos).ToArray() },
+            cancellationToken: ct));
+    }
+
+    public async Task UpsertLatestAsync(int leagueId, IEnumerable<(int item, DateTime hour, string statJson, double[] spark, string? signalsEx, string? signalsChaos)> rows, CancellationToken ct = default)
     {
         await using var c = await db.OpenAsync(ct);
         await using var tx = await c.BeginTransactionAsync(ct);
         await c.ExecuteAsync("CREATE TEMP TABLE tmp_latest (LIKE item_latest) ON COMMIT DROP", transaction: tx);
-        await using (var w = await c.BeginBinaryImportAsync("COPY tmp_latest (league_id, item_id, hour, stat, spark_div) FROM STDIN (FORMAT BINARY)", ct))
+        await using (var w = await c.BeginBinaryImportAsync("COPY tmp_latest (league_id, item_id, hour, stat, spark_div, signals_ex, signals_chaos) FROM STDIN (FORMAT BINARY)", ct))
         {
-            foreach (var (item, hour, json, spark) in rows)
+            foreach (var (item, hour, json, spark, signalsEx, signalsChaos) in rows)
             {
                 await w.StartRowAsync(ct);
                 await w.WriteAsync(leagueId, NpgsqlDbType.Integer, ct);
@@ -264,12 +298,15 @@ public sealed class DerivedRepository(Db db)
                 await w.WriteAsync(hour, NpgsqlDbType.TimestampTz, ct);
                 await w.WriteAsync(json, NpgsqlDbType.Jsonb, ct);
                 await w.WriteAsync(spark, NpgsqlDbType.Array | NpgsqlDbType.Double, ct);
+                if (signalsEx is null) await w.WriteNullAsync(ct); else await w.WriteAsync(signalsEx, NpgsqlDbType.Jsonb, ct);
+                if (signalsChaos is null) await w.WriteNullAsync(ct); else await w.WriteAsync(signalsChaos, NpgsqlDbType.Jsonb, ct);
             }
             await w.CompleteAsync(ct);
         }
         await c.ExecuteAsync("""
             INSERT INTO item_latest SELECT * FROM tmp_latest
-            ON CONFLICT (league_id, item_id) DO UPDATE SET hour = excluded.hour, stat = excluded.stat, spark_div = excluded.spark_div
+            ON CONFLICT (league_id, item_id) DO UPDATE SET hour = excluded.hour, stat = excluded.stat, spark_div = excluded.spark_div, signals_ex = excluded.signals_ex,
+                signals_chaos = excluded.signals_chaos
             """, transaction: tx);
         await tx.CommitAsync(ct);
     }
@@ -318,7 +355,7 @@ public sealed class DerivedRepository(Db db)
         await using var tx = await c.BeginTransactionAsync(ct);
         await c.ExecuteAsync("TRUNCATE lifecycle_value, lifecycle_agg, lifecycle_move", transaction: tx);
 
-        await using (var w = await c.BeginBinaryImportAsync("COPY lifecycle_value (league_id, item_id, phase, price_div, price_ex, vol_div, hours_traded, suspect) FROM STDIN (FORMAT BINARY)", ct))
+        await using (var w = await c.BeginBinaryImportAsync("COPY lifecycle_value (league_id, item_id, phase, price_div, price_ex, vol_div, hours_traded, suspect, price_chaos) FROM STDIN (FORMAT BINARY)", ct))
         {
             foreach (var (league, item, v) in values)
             {
@@ -331,10 +368,11 @@ public sealed class DerivedRepository(Db db)
                 await w.WriteAsync(v.VolDiv, NpgsqlDbType.Double, ct);
                 await w.WriteAsync(v.HoursTraded, NpgsqlDbType.Integer, ct);
                 if (v.Suspect is null) await w.WriteNullAsync(ct); else await w.WriteAsync(v.Suspect, NpgsqlDbType.Text, ct);
+                await w.WriteAsync(v.PriceChaos, NpgsqlDbType.Double, ct);
             }
             await w.CompleteAsync(ct);
         }
-        await using (var w = await c.BeginBinaryImportAsync("COPY lifecycle_agg (hardcore, item_id, phase, median_idx, lo_idx, hi_idx, median_div, median_ex, n) FROM STDIN (FORMAT BINARY)", ct))
+        await using (var w = await c.BeginBinaryImportAsync("COPY lifecycle_agg (hardcore, item_id, phase, median_idx, lo_idx, hi_idx, median_div, median_ex, n, median_chaos) FROM STDIN (FORMAT BINARY)", ct))
         {
             foreach (var (hc, item, a) in aggs)
             {
@@ -348,10 +386,11 @@ public sealed class DerivedRepository(Db db)
                 await w.WriteAsync(a.MedianDiv, NpgsqlDbType.Double, ct);
                 await w.WriteAsync(a.MedianEx, NpgsqlDbType.Double, ct);
                 await w.WriteAsync((short)a.N, NpgsqlDbType.Smallint, ct);
+                await w.WriteAsync(a.MedianChaos, NpgsqlDbType.Double, ct);
             }
             await w.CompleteAsync(ct);
         }
-        await using (var w = await c.BeginBinaryImportAsync("COPY lifecycle_move (hardcore, item_id, from_phase, to_phase, median_div, lo_div, hi_div, median_ex, lo_ex, hi_ex, n, agree, excluded) FROM STDIN (FORMAT BINARY)", ct))
+        await using (var w = await c.BeginBinaryImportAsync("COPY lifecycle_move (hardcore, item_id, from_phase, to_phase, median_div, lo_div, hi_div, median_ex, lo_ex, hi_ex, n, agree, excluded, agree_ex, median_chaos, lo_chaos, hi_chaos, agree_chaos) FROM STDIN (FORMAT BINARY)", ct))
         {
             foreach (var (hc, item, m) in moves)
             {
@@ -369,6 +408,11 @@ public sealed class DerivedRepository(Db db)
                 await w.WriteAsync((short)m.N, NpgsqlDbType.Smallint, ct);
                 await w.WriteAsync((float)m.Agree, NpgsqlDbType.Real, ct);
                 await w.WriteAsync((short)m.Excluded, NpgsqlDbType.Smallint, ct);
+                await w.WriteAsync((float)m.AgreeEx, NpgsqlDbType.Real, ct);
+                await w.WriteAsync(m.MedianChaos, NpgsqlDbType.Double, ct);
+                await w.WriteAsync(m.LoChaos, NpgsqlDbType.Double, ct);
+                await w.WriteAsync(m.HiChaos, NpgsqlDbType.Double, ct);
+                await w.WriteAsync((float)m.AgreeChaos, NpgsqlDbType.Real, ct);
             }
             await w.CompleteAsync(ct);
         }
@@ -397,7 +441,7 @@ public sealed class DerivedRepository(Db db)
         }).ToList());
     }
 
-    public async Task ReplaceLongTermAsync(int leagueId, string segment,
+    public async Task ReplaceLongTermAsync(int leagueId, string segment, string unit,
         IEnumerable<(int item, ItemLongTerm s)> items, IEnumerable<(int item, HoldStats h)> holds, IEnumerable<(int item, EventEffect e)> events,
         CancellationToken ct = default)
     {
@@ -405,21 +449,21 @@ public sealed class DerivedRepository(Db db)
         static double? F(double v) => double.IsFinite(v) ? v : null;
         await using var c = await db.OpenAsync(ct);
         await using var tx = await c.BeginTransactionAsync(ct);
-        var key = new { leagueId, segment };
+        var key = new { leagueId, segment, unit };
         foreach (var t in new[] { "longterm_item", "longterm_hold", "longterm_event" })
-            await c.ExecuteAsync($"DELETE FROM {t} WHERE league_id = @leagueId AND segment = @segment", key, tx);
+            await c.ExecuteAsync($"DELETE FROM {t} WHERE league_id = @leagueId AND segment = @segment AND unit = @unit", key, tx);
         await c.ExecuteAsync("""
-            INSERT INTO longterm_item VALUES (@leagueId, @segment, @item, @first, @last, @days, @cagrDiv, @cagrEx, @vol, @dd, @volDiv, @lastDiv, @lastEx)
-            """, items.Select(x => new { leagueId, segment, x.item, first = D(x.s.FirstDay), last = D(x.s.LastDay), days = x.s.DaysTraded,
+            INSERT INTO longterm_item VALUES (@leagueId, @segment, @item, @first, @last, @days, @cagrDiv, @cagrEx, @vol, @dd, @volDiv, @lastDiv, @lastEx, @unit)
+            """, items.Select(x => new { leagueId, segment, unit, x.item, first = D(x.s.FirstDay), last = D(x.s.LastDay), days = x.s.DaysTraded,
                 cagrDiv = F(x.s.CagrDiv), cagrEx = F(x.s.CagrEx), vol = F(x.s.AnnVol), dd = F(x.s.MaxDrawdown), volDiv = F(x.s.MedianVolDivPerDay),
                 lastDiv = F(x.s.LastDiv), lastEx = F(x.s.LastEx) }), tx);
         await c.ExecuteAsync("""
-            INSERT INTO longterm_hold VALUES (@leagueId, @segment, @item, @h, @w, @n, @med, @p10, @p90, @hit, @medEx, @hitEx, @medChaos)
-            """, holds.Select(x => new { leagueId, segment, x.item, h = x.h.HorizonDays, w = x.h.Windows, n = x.h.EffectiveN,
+            INSERT INTO longterm_hold VALUES (@leagueId, @segment, @item, @h, @w, @n, @med, @p10, @p90, @hit, @medEx, @hitEx, @medChaos, @unit)
+            """, holds.Select(x => new { leagueId, segment, unit, x.item, h = x.h.HorizonDays, w = x.h.Windows, n = x.h.EffectiveN,
                 med = x.h.MedianDiv, p10 = x.h.P10Div, p90 = x.h.P90Div, hit = x.h.HitDiv, medEx = F(x.h.MedianEx), hitEx = F(x.h.HitEx), medChaos = F(x.h.MedianChaos) }), tx);
         await c.ExecuteAsync("""
-            INSERT INTO longterm_event VALUES (@leagueId, @segment, @item, @kind, @n, @med, @lo, @hi, @agree)
-            """, events.Select(x => new { leagueId, segment, x.item, kind = x.e.Kind, n = x.e.Events, med = x.e.MedianDiv, lo = x.e.LoDiv, hi = x.e.HiDiv, agree = x.e.Agree }), tx);
+            INSERT INTO longterm_event VALUES (@leagueId, @segment, @item, @kind, @n, @med, @lo, @hi, @agree, @unit)
+            """, events.Select(x => new { leagueId, segment, unit, x.item, kind = x.e.Kind, n = x.e.Events, med = x.e.MedianDiv, lo = x.e.LoDiv, hi = x.e.HiDiv, agree = x.e.Agree }), tx);
         await tx.CommitAsync(ct);
     }
 }

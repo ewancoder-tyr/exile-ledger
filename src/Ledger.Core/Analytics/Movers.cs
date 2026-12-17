@@ -34,8 +34,9 @@ public static class Movers
     private const long H = 3600;
 
     /// <param name="obs">The item's hourly observations, any order, covering at least the window's look-back.</param>
-    /// <param name="useEx">Measure in Ex (for the Divine itself).</param>
-    public static MoverStat? Compute(IReadOnlyList<MoverObs> obs, long asOf, MoverWindow w, bool useEx = false)
+    /// <param name="useEx">Measure in Ex (for the Divine itself, or every item when Exalted is the unit).</param>
+    /// <param name="volInEx">Traded value in Ex instead of Div.</param>
+    public static MoverStat? Compute(IReadOnlyList<MoverObs> obs, long asOf, MoverWindow w, bool useEx = false, bool volInEx = false)
     {
         double P(MoverObs o) => useEx ? o.PriceEx : o.PriceDiv;
         var start = asOf - w.Hours * H;
@@ -48,7 +49,7 @@ public static class Movers
         var then = obs.Where(o => o.Hour > start - w.ThenHours * H && o.Hour <= start).Select(P).ToList();
         double? priceThen = then.Count >= MinObs && now.Count >= MinObs ? Indicators.Median(then) : null;
 
-        var volDiv = inWindow.Sum(o => o.PriceEx > 0 ? o.VolEx * o.PriceDiv / o.PriceEx : 0);
+        var volDiv = inWindow.Sum(o => volInEx ? o.VolEx : o.PriceEx > 0 ? o.VolEx * o.PriceDiv / o.PriceEx : 0);
         return new MoverStat(priceNow, priceThen, priceThen is > 0 ? priceNow / priceThen - 1 : null,
             volDiv, inWindow.Count, inWindow.Max(o => o.Hour));
     }

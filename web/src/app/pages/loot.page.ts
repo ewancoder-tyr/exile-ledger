@@ -16,11 +16,13 @@ import { PoedbLinkComponent } from '../shared/poedb-link.component';
 import { PageHelpComponent } from '../help/page-help.component';
 import { TermDirective } from '../help/tip';
 import { LANG, dict } from '../core/i18n';
+import { IN_DIV, O, U, UNIT } from '../core/unit';
 
 // ---- Pure display helpers (exported for tests) ----
 
-/** "145 Div" when worth at least one Divine Orb, else "37.5 Ex". */
+/** "145 Div" when worth at least one Divine Orb, else "37.5 Ex"; in the Ex or Chaos view always in that unit. */
 export function fmtValue(valueDiv: number, valueEx: number): string {
+  if (!IN_DIV) return `${fmtPrice(valueDiv)} ${U}`;
   if (isNum(valueDiv) && valueDiv >= 1) return `${fmtPrice(valueDiv)} Div`;
   return `${fmtPrice(valueEx)} Ex`;
 }
@@ -140,9 +142,9 @@ const T = dict({
     currencyTitle: 'Currency & exchange items',
     tradeOnCx: 'trade on the Currency Exchange',
     nowTitle: 'Convert now: usually falls',
-    nowNote: 'Past leagues: it lost value against Divines by the end of your span. Sell it on the exchange (cheap ones in bulk) and hold Divines, or what Where to hold ranks first.',
+    nowNote: 'Past leagues: it lost value against {Us} by the end of your span. Sell it on the exchange (cheap ones in bulk) and hold {Us}, or what Where to hold ranks first.',
     laterTitle: 'Hold, convert later: usually rises',
-    laterNote: 'Past leagues: it gained against Divines. Keep what you loot and convert it around the phase shown.',
+    laterNote: 'Past leagues: it gained against {Us}. Keep what you loot and convert it around the phase shown.',
     wheneverTitle: 'Sell whenever: no edge either way',
     wheneverNote: 'Worth a trade, but past leagues do not agree on a direction: sell when convenient.',
     sellAt: (p: string) => `convert around ${p}`,
@@ -155,13 +157,13 @@ const T = dict({
     auto: (l: string) => `auto: ${l}`,
     highlightFrom: 'highlight from',
     tiersTitle: 'Highlight tiers',
-    tiersNote: 'Lower bound of each tier in Divines; empty = your level\'s default. See what lands in each tier before downloading (like Scalpel\'s economy audit). Saved in this browser.',
+    tiersNote: 'Lower bound of each tier in {Us}; empty = your level\'s default. See what lands in each tier before downloading (like Scalpel\'s economy audit). Saved in this browser.',
     tierName: { T1: 'T1 red, beam', T2: 'T2 orange, beam', T3: 'T3 yellow, short beam', T4: 'T4 quiet label' } as Record<string, string>,
     fromSell: 'from your sell bar', items: (n: number) => `${n} item${n === 1 ? '' : 's'}`, resetTiers: 'Reset to level defaults',
     download: 'Download filter',
     install: 'Install to game folder',
     filterP1: 'The generated file puts value highlights in front of NeverSink\'s filter, the most used PoE2 filter, downloaded daily from its GitHub releases. Auto strictness follows your character level: regular in the campaign, semi-strict from 65, strict from 80. A custom ',
-    filterP2: ' on the host replaces NeverSink\'s. Filters are first-match, so our blocks only add highlights and never hide anything. Beams, sounds and minimap icons start at 0.1 Div in the campaign (or with no level set), 0.2 Div from level 65 and 0.5 Div from 80; the cheapest tier above your threshold gets a coloured label only, so the sounds keep meaning something. Set your level and regenerate as you progress. Corrupted unique prices are left out (drops are not corrupted). Put the file in ',
+    filterP2: (d: (div: number) => string) => ` on the host replaces NeverSink's. Filters are first-match, so our blocks only add highlights and never hide anything. Beams, sounds and minimap icons start at ${d(0.1)} in the campaign (or with no level set), ${d(0.2)} from level 65 and ${d(0.5)} from 80; the cheapest tier above your threshold gets a coloured label only, so the sounds keep meaning something. Set your level and regenerate as you progress. Corrupted unique prices are left out (drops are not corrupted). Put the file in `,
     filterP3: ' and select it in Options → Game. Prices move: regenerate it daily.',
     item: 'Item', value: 'Value', listingsTip: 'poe.ninja listings', listed: 'Listed', levelTip: 'Level required', lvl: 'Lvl', group: 'Group',
     pastLeagues: 'Past leagues', note: 'Note',
@@ -212,9 +214,9 @@ const T = dict({
     currencyTitle: 'Валюта и предметы биржи',
     tradeOnCx: 'торгуйте на бирже валют',
     nowTitle: 'Обменять сейчас: обычно дешевеет',
-    nowNote: 'Прошлые лиги: к концу вашего периода дешевел относительно Divine. Продайте на бирже (дешёвое — оптом) и держите Divine или то, что первым стоит в «Где хранить».',
+    nowNote: 'Прошлые лиги: к концу вашего периода дешевел относительно {U1}. Продайте на бирже (дешёвое — оптом) и держите {U1} или то, что первым стоит в «Где хранить».',
     laterTitle: 'Держать, обменять позже: обычно дорожает',
-    laterNote: 'Прошлые лиги: дорожал относительно Divine. Оставляйте добытое и обменяйте около указанной фазы.',
+    laterNote: 'Прошлые лиги: дорожал относительно {U1}. Оставляйте добытое и обменяйте около указанной фазы.',
     wheneverTitle: 'Продать когда угодно: без явного преимущества',
     wheneverNote: 'Стоит сделки, но прошлые лиги не согласны в направлении: продайте, когда удобно.',
     sellAt: (p) => `обменять около ${p}`,
@@ -227,13 +229,13 @@ const T = dict({
     auto: (l) => `авто: ${l}`,
     highlightFrom: 'подсвечивать от',
     tiersTitle: 'Уровни подсветки',
-    tiersNote: 'Нижняя граница каждого уровня в Divine; пусто = значение по умолчанию для вашего уровня персонажа. Посмотрите, что попадает в каждый уровень, прежде чем скачивать (как экономический аудит в Scalpel). Сохраняется в этом браузере.',
+    tiersNote: 'Нижняя граница каждого уровня в {U1}; пусто = значение по умолчанию для вашего уровня персонажа. Посмотрите, что попадает в каждый уровень, прежде чем скачивать (как экономический аудит в Scalpel). Сохраняется в этом браузере.',
     tierName: { T1: 'T1 красный, луч', T2: 'T2 оранжевый, луч', T3: 'T3 жёлтый, короткий луч', T4: 'T4 тихая подпись' } as Record<string, string>,
     fromSell: 'от вашего порога продажи', items: (n: number) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'предмет' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'предмета' : 'предметов'}`, resetTiers: 'Сбросить к значениям уровня',
     download: 'Скачать фильтр',
     install: 'Установить в папку игры',
     filterP1: 'Созданный файл ставит подсветку ценного перед фильтром NeverSink — самым популярным фильтром PoE2, который ежедневно загружается из его релизов на GitHub. Автоматическая строгость следует уровню персонажа: regular в кампании, semi-strict с 65, strict с 80. Свой файл ',
-    filterP2: ' на сервере заменяет фильтр NeverSink. Фильтры срабатывают по первому совпадению, поэтому наши блоки только добавляют подсветку и ничего не скрывают. Лучи, звуки и значки на миникарте начинаются с 0.1 Div в кампании (или без заданного уровня), 0.2 Div с 65 уровня и 0.5 Div с 80; самый дешёвый уровень выше порога получает только цветную подпись, чтобы звуки не теряли смысл. Укажите уровень и пересоздавайте фильтр по мере прохождения. Цены осквернённых уникальных предметов не учитываются (дроп не бывает осквернённым). Положите файл в ',
+    filterP2: (d) => ` на сервере заменяет фильтр NeverSink. Фильтры срабатывают по первому совпадению, поэтому наши блоки только добавляют подсветку и ничего не скрывают. Лучи, звуки и значки на миникарте начинаются с ${d(0.1)} в кампании (или без заданного уровня), ${d(0.2)} с 65 уровня и ${d(0.5)} с 80; самый дешёвый уровень выше порога получает только цветную подпись, чтобы звуки не теряли смысл. Укажите уровень и пересоздавайте фильтр по мере прохождения. Цены осквернённых уникальных предметов не учитываются (дроп не бывает осквернённым). Положите файл в `,
     filterP3: ' и выберите его в Options → Game. Цены меняются: пересоздавайте фильтр ежедневно.',
     item: 'Предмет', value: 'Стоимость', listingsTip: 'Предложения на poe.ninja', listed: 'Выставлено', levelTip: 'Требуемый уровень', lvl: 'Ур.', group: 'Группа',
     pastLeagues: 'Прошлые лиги', note: 'Заметка',
@@ -336,7 +338,7 @@ const T = dict({
               </div>
             </div>
             <span class="big">{{ value(e) }}</span>
-            <span class="muted mono">{{ e.valueDiv | price }} Div · {{ e.valueEx | price }} Ex</span>
+            <span class="muted mono">{{ e.valueDiv | price }} {{ u }} · {{ e.valueEx | price }} {{ o }}</span>
             <span class="v" [class]="'v ' + e.verdict" appTerm="lootVerdict">{{ verdictLabel(e.verdict) }}</span>
             @if (e.suspect) { <span class="badge warn" [title]="e.suspect" appTerm="suspect">{{ t.suspectData }}</span> }
             <span class="muted">{{ e.note }}</span>
@@ -421,7 +423,7 @@ const T = dict({
                 <td>{{ t.tierName[tr.name] ?? tr.name }}</td>
                 <td class="num">
                   @if (i < 3) {
-                    ≥ <input type="number" min="0" step="0.05" [placeholder]="pv.defaults[i]" [value]="tierBounds()[i] ?? ''" (change)="setTier(i, $event)" /> Div
+                    ≥ <input type="number" min="0" [attr.step]="inEx ? 1 : 0.05" [placeholder]="pv.defaults[i]" [value]="tierBounds()[i] ?? ''" (change)="setTier(i, $event)" /> {{ u }}
                   } @else { <span class="muted">{{ t.fromSell }}</span> }
                 </td>
                 <td class="num">{{ t.items(tr.count) }}</td>
@@ -433,7 +435,7 @@ const T = dict({
         <button type="button" (click)="resetTiers()">{{ t.resetTiers }}</button>
       }
       <p class="muted">
-        {{ t.filterP1 }}<span class="mono">data/filters/base.filter</span>{{ t.filterP2 }}<span class="mono">Documents/My Games/Path of Exile 2</span>{{ t.filterP3 }}
+        {{ t.filterP1 }}<span class="mono">data/filters/base.filter</span>{{ t.filterP2(tier) }}<span class="mono">Documents/My Games/Path of Exile 2</span>{{ t.filterP3 }}
       </p>
     </section>
 
@@ -459,7 +461,7 @@ const T = dict({
                 @if (e.suspect) { <span class="badge warn" [title]="e.suspect" appTerm="suspect">{{ t.suspectData }}</span> }
                 @if (e.verdict !== 'sell') { <span [class]="'v ' + e.verdict" appTerm="lootVerdict">{{ verdictTag(e.verdict) }}</span> }
               </td>
-              @if (vis().has('value')) { <td class="num" [title]="(e.valueDiv | price) + ' Div · ' + (e.valueEx | price) + ' Ex'">{{ value(e) }}</td> }
+              @if (vis().has('value')) { <td class="num" [title]="(e.valueDiv | price) + ' ' + u + ' · ' + (e.valueEx | price) + ' ' + o">{{ value(e) }}</td> }
               @if (unique) {
                 @if (vis().has('listed')) { <td class="num">{{ e.listings | int }}</td> }
                 @if (vis().has('lvl')) { <td class="num">{{ e.levelRequired ?? '—' }}</td> }
@@ -490,8 +492,14 @@ export class LootPage {
   protected readonly withBand = withBand;
   protected readonly pastHead = T.pastHead;
   protected readonly t = T;
+  protected readonly u = U;
+  protected readonly o = O;
+  protected readonly inEx = !IN_DIV;
   protected verdictTag(v: string): string { return VERDICT_TAG[v] ?? v; }
   private readonly view = inject(ViewService);
+  /** A filter tier, set in Divines: in the Exalt view, about how many Exalted that is today. */
+  protected readonly tier = (div: number): string =>
+    !IN_DIV && this.view.perDiv() !== 1 ? `≈${fmtPrice(div * this.view.perDiv())} ${U}` : `${div} Div`;
   protected readonly cols = LOOT_COLS;
   protected readonly vis = inject(ColumnsService).visible('loot', LOOT_COLS);
   /** Focus mode shows a past-league number only when it has the leagues the rules need. */
@@ -595,7 +603,7 @@ export class LootPage {
   /** Null means auto (from the character level). */
   protected readonly strictness = signal<number | null>(null);
   /** A plain download link (no X-Lang header): the language goes in the query so the file's comments match the site. */
-  /** Hand-set lower bounds for T1, T2, T3 in Div (null = the level's default), kept in this browser. */
+  /** Hand-set lower bounds for T1, T2, T3 in the site's unit (null = the level's default), kept in this browser. */
   protected readonly tierBounds = signal<(number | null)[]>(loadTiers());
   private readonly tiers = computed(() => { const b = this.tierBounds(); return { t1: b[0] ?? null, t2: b[1] ?? null, t3: b[2] ?? null }; });
   protected readonly preview = resource({
@@ -613,7 +621,7 @@ export class LootPage {
   protected resetTiers(): void { this.tierBounds.set([null, null, null]); saveTiers([null, null, null]); }
   protected readonly filterUrl = computed(() => {
     const u = this.api.lootFilterUrl(this.minEx(), this.strictness(), this.tiers());
-    return `${u}${u.includes('?') ? '&' : '?'}lang=${LANG}`;
+    return `${u}${u.includes('?') ? '&' : '?'}lang=${LANG}&unit=${UNIT}`;
   });
   protected setStrictness(e: Event): void {
     const v = (e.target as HTMLSelectElement).value;
@@ -649,7 +657,8 @@ export class LootPage {
   protected isOpen(e: Event): boolean { return (e.target as HTMLDetailsElement).open; }
 }
 
-const TIERS_KEY = 'loot.filterTiers';
+/** Bounds are in the site's unit, so each unit keeps its own. */
+const TIERS_KEY = IN_DIV ? 'loot.filterTiers' : `loot.filterTiers.${UNIT}`;
 function loadTiers(): (number | null)[] {
   try {
     const v = JSON.parse(localStorage.getItem(TIERS_KEY) ?? 'null') as unknown;

@@ -248,6 +248,38 @@ different "expected" values and the pages disagreed. Now:
   each table counts what was hidden and offers "show everything".
 - **Guides**: the page guide has its own teal style, a large "✕ Hide guide" and a site-wide "? Guides on/off" in the context bar.
 
+### Counting in Exalts (2026-12-17)
+
+The context bar's **Count in: Div / Ex** switch changes the yardstick of the whole site, for a campaign player who owns no
+Divine yet. It is not a relabelling: prices, past-league moves, agreement, costs and verdicts are measured against holding
+Exalted Orbs.
+
+- **Transport.** Kept in the browser (`exile-ledger.unit`), sent as `X-Unit: ex` (or `?unit=ex` on plain links such as the
+  loot filter), switching reloads the page. `Ledger.Core.Unit` is ambient per request, like `Loc`. Nothing sent = Divines. Telegram
+  takes it from the account; workers and the advice log stay in Divines.
+- **API contract.** "...Div" fields carry the chosen unit, their "...Ex" partners the other one; `exPerDiv` is always the real
+  rate. `context.unitPerDiv` turns the Div-based liquidity rule into the unit.
+- **Moves** come from `median_ex/lo_ex/hi_ex/agree_ex` (migration 0019). Live values are the Div values times the current rate.
+  "Moved so far" stays in Divines in both views, because the anchors, left unadjusted, already carry the currency's own drift.
+- **Verdicts.** Exalts usually lose buying power, so the Ex view says "hold" and "buy" more often and flags Exalted itself as
+  "sell now" when it loses more than the fall rule. Today starts buys at 100 Ex and lists actions gaining 1 Ex or more
+  (hand-set for small purses, not converted from the Div lines).
+- **Computed twice, stored by `unit`** (migration 0020): the backtest and the long-term tables hold a `div` and an `ex` set. In
+  `ex` rows the `..._div` columns are in Exalted. The Ex run swaps the two price columns and gives Exalted the Divine's role, so
+  the rules are the same code. z and RSI of the latest hour are in `item_latest.signals_ex`. After the upgrade the first
+  worker run fills all of these by itself.
+- **How good the Ex verdicts are** (loo, 2026-12-17, all spans): direction 76% (Div: 67%), buys paid off 95% (88%), "hold X instead"
+  55 of 56 (43 of 53), but **sells only 62% (81%)**. For day 3–7 → 7–14: direction 63%, sells 60%. Exalted itself falls, so
+  most things rise against it: a "sell into Ex" verdict is weak evidence, a "do not sit on Ex" one is strong.
+- **Account unit.** `app_user.unit` (`PUT /api/me/unit`, `/unit ex|div` in Telegram) decides what Telegram and launch notices
+  count in. A browser that never picked follows the account; a pick is sent to the account once.
+- **Still in Div by design:** the advice log (one comparable series), the stored liquidity rule (shown and typed in the unit at
+  today's rate), and the loot filter's beam and sound levels (shown as approximate Ex).
+- **Long term** uses the permanent league with the longest measured history: 1.0 opened a second one ("Early Access") with none,
+  which had left the page empty.
+- **Texts** use placeholders filled by `dict`: `{U}` Div/Ex, `{O}` the other, `{Us}` Divines/Exalts, `{U1}` Divine/Exalted,
+  `{O1}` the other. In C#: `Unit.Short`, `Unit.Plural`, `Unit.One`.
+
 ## 11. Navigation and help
 
 Fourteen pages answer different questions, so none was merged; they are grouped instead. Pages that answer the same

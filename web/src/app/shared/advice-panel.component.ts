@@ -11,6 +11,7 @@ import { TermDirective } from '../help/tip';
 import { LoadStateComponent } from './load-state.component';
 import { PoedbLinkComponent } from './poedb-link.component';
 import { dict } from '../core/i18n';
+import { YARDSTICK } from '../core/unit';
 
 const T = dict({
   en: {
@@ -26,16 +27,16 @@ const T = dict({
     sameNumbers: ', the same numbers ',
     decide: 'Decide',
     shows: ' shows',
-    anchorNote: 'Whether Exalted and Chaos usually gain or lose against the Divine over the span: the convert-or-keep call.',
-    anchorHead: 'Exalted and Chaos vs Divine:',
-    noAnchor: 'no clear pattern for Exalted or Chaos vs Divine over this span, so no conversion needed',
+    anchorNote: 'Whether {O1} and {T1} usually gain or lose against the {U1} over the span: the convert-or-keep call.',
+    anchorHead: '{O1} and {T1} vs {U1}:',
+    noAnchor: 'no clear pattern for {O1} or {T1} vs {U1} over this span, so no conversion needed',
     keepIn: 'Keep wealth in',
     worst: 'worst league',
     buy: 'Buy / invest',
     all: (n: number) => `all ${n} →`,
     sellNow: 'Sell now',
     sellOrder: 'biggest expected loss first',
-    foot: 'Decide\'s verdicts over the context bar\'s span and rules: a buy rose against Divines in past leagues even in its worst league, after costs, and is liquid; a sell usually falls. Expected is the past leagues\' median, pulled towards 0 when few agree, after the round-trip cost. Hover a line for the reason. You place every order yourself.',
+    foot: 'Decide\'s verdicts over the context bar\'s span and rules: a buy rose against {Us} in past leagues even in its worst league, after costs, and is liquid; a sell usually falls. Expected is the past leagues\' median, pulled towards 0 when few agree, after the round-trip cost. Hover a line for the reason. You place every order yourself.',
     nothing: 'Nothing clears the rules right now. That is an answer too: no strong historical pattern for this span.',
     conf: (c: string) => c,
   },
@@ -52,16 +53,16 @@ const T = dict({
     sameNumbers: '», те же числа, что на странице ',
     decide: '«Решить»',
     shows: '',
-    anchorNote: 'Обычно ли Exalted и Chaos растут или падают к Divine за этот период: обменивать или оставить.',
-    anchorHead: 'Exalted и Chaos к Divine:',
-    noAnchor: 'у Exalted и Chaos к Divine нет явной закономерности за этот период, так что обменивать не нужно',
+    anchorNote: 'Обычно ли {O1} и {T1} растут или падают к {U1} за этот период: обменивать или оставить.',
+    anchorHead: '{O1} и {T1} к {U1}:',
+    noAnchor: 'у {O1} и {T1} к {U1} нет явной закономерности за этот период, так что обменивать не нужно',
     keepIn: 'Храните капитал в',
     worst: 'худшая лига',
     buy: 'Купить / вложить',
     all: (n) => `все ${n} →`,
     sellNow: 'Продать сейчас',
     sellOrder: 'сначала самые большие ожидаемые потери',
-    foot: 'Вердикты страницы «Решить» по периоду и правилам из панели контекста: покупка росла к Divine в прошлых лигах даже в своей худшей лиге после издержек и ликвидна; продажа обычно падает. Ожидаемое — медиана прошлых лиг, сдвинутая к 0, когда согласны немногие, после стоимости покупки и продажи. Наведите на строку, чтобы увидеть причину. Каждый ордер вы размещаете сами.',
+    foot: 'Вердикты страницы «Решить» по периоду и правилам из панели контекста: покупка росла к {U1} в прошлых лигах даже в своей худшей лиге после издержек и ликвидна; продажа обычно падает. Ожидаемое — медиана прошлых лиг, сдвинутая к 0, когда согласны немногие, после стоимости покупки и продажи. Наведите на строку, чтобы увидеть причину. Каждый ордер вы размещаете сами.',
     nothing: 'Сейчас ничего не проходит правила. Это тоже ответ: для этого периода нет сильной исторической закономерности.',
     conf: (c) => ({ high: 'высокая', medium: 'средняя', low: 'низкая' } as Record<string, string>)[c] ?? c,
   },
@@ -102,7 +103,7 @@ const TOP = 5;
             <span class="muted">{{ t.noAnchor }}</span>
           }
           @if (store(); as s) {
-            <span class="cur" [title]="s.reason"><span appTerm="vStore">{{ t.keepIn }}</span>: {{ s.name }}@if (s.name !== 'Divine Orb') { ({{ s.expected | pct: 0 }}, {{ t.worst }} {{ s.worstNet | pct: 0 }}) }</span>
+            <span class="cur" [title]="s.reason"><span appTerm="vStore">{{ t.keepIn }}</span>: {{ s.name }}@if (s.name !== yardstick) { ({{ s.expected | pct: 0 }}, {{ t.worst }} {{ s.worstNet | pct: 0 }}) }</span>
           }
         </div>
         <div class="cols-2">
@@ -162,6 +163,7 @@ export class AdvicePanelComponent {
   protected readonly view = inject(ViewService);
   protected readonly sign = signClass;
   protected readonly t = T;
+  protected readonly yardstick = YARDSTICK;
 
   protected readonly decide = resource({ params: () => this.view.key(), loader: ({ abortSignal }) => this.api.decide(abortSignal) });
   protected readonly dto = computed(() => (this.decide.hasValue() ? this.decide.value() : null));
@@ -170,12 +172,12 @@ export class AdvicePanelComponent {
   /** The launch playbook is the span day 0–3 → day 7–14. */
   protected readonly launch = computed(() => this.view.from() === 0 && this.view.to() === 2);
   protected readonly anchors = computed(() =>
-    ANCHOR_NAMES.slice(1).map((n) => this.rows().find((r) => r.kind === 'currency' && r.name === n))
+    ANCHOR_NAMES.filter((n) => n !== YARDSTICK).map((n) => this.rows().find((r) => r.kind === 'currency' && r.name === n))
       .filter((r): r is DecideRowDto => !!r && r.expected !== null && r.expected !== undefined));
   /** Where to keep wealth: the store-of-value row that is not the Divine, else the Divine. */
   protected readonly store = computed(() => {
     const stores = this.rows().filter((r) => r.decision === 'Store');
-    return stores.find((r) => r.name !== 'Divine Orb') ?? stores[0] ?? null;
+    return stores.find((r) => r.name !== YARDSTICK) ?? stores[0] ?? null;
   });
   protected readonly buys = computed(() => this.rows().filter((r) => r.decision === 'Buy').slice(0, TOP));
   protected readonly sells = computed(() => this.rows().filter((r) => r.decision === 'SellNow').slice(0, TOP));

@@ -16,6 +16,7 @@ import { PageHelpComponent } from '../help/page-help.component';
 import { TermDirective } from '../help/tip';
 import { VERDICTS } from './decide.page';
 import { dict, plural } from '../core/i18n';
+import { O, OTHER, U, parseUnit } from '../core/unit';
 
 const T = dict({
   en: {
@@ -29,17 +30,17 @@ const T = dict({
     confidence: (c: string) => `${c} confidence`,
     worst: 'worst league',
     purchasingPower: 'purchasing power',
-    medianRange: 'median in Div (worst..best)',
+    medianRange: 'median in {U} (worst..best)',
     leagues: 'leagues',
     sellAround: 'sell around',
     youHold: 'you hold',
     oneVerdict: 'One verdict per item over the context bar\'s span',
     oneVerdictTail: ' and rules: the same Expected Decide, Today and Market show. ',
     compare: 'Compare in Decide →',
-    priceDiv: 'Price (Div)',
-    priceEx: 'Price (Ex)',
-    vol24Div: 'Vol 24h (Div)',
-    volItemsNote: 'Counted in units of the item, not Divines.',
+    priceDiv: 'Price ({U})',
+    priceEx: 'Price ({O})',
+    vol24Div: 'Vol 24h ({U})',
+    volItemsNote: 'Counted in units of the item, not {Us}.',
     vol24Items: 'Vol 24h (items)',
     hoursTraded: 'Hours traded',
     stockNote: 'The small number is the 24h change in listed stock.',
@@ -48,11 +49,11 @@ const T = dict({
     priceConf: 'Price confidence',
     firstSeen: 'First seen',
     note: 'Note',
-    pricedInEx: 'priced in Ex (1 Div = 1 Div)',
+    pricedInEx: 'priced in {O} (1 {U} = 1 {U})',
     across: 'This item across leagues',
     indexTip: 'Price divided by that league\'s own start price',
     index: 'index vs start (×)',
-    priceInDiv: 'price in Div',
+    priceInDiv: 'price in {U}',
     thisLeagueDay: 'this league: day',
     priorTip: 'A handful of past leagues: a prior with wide uncertainty, not a forecast',
     priorTag: 'past leagues are priors, not forecasts',
@@ -62,7 +63,7 @@ const T = dict({
     mayNotApply: ' Past leagues may not apply.',
     noLeagueHistory: 'No league history for this item yet.',
     howIndex: 'How to read: x = days since each league\'s launch. Faint lines: past leagues; shaded band: their range (lowest to highest); gold line: their median; bold red: this league. Each league is divided by its own start price, so ×2 = double its start price.',
-    howDiv: 'Price in Div by league day. Leagues start at different price levels, so the band and median are only shown in index mode.',
+    howDiv: 'Price in {U} by league day. Leagues start at different price levels, so the band and median are only shown in index mode.',
     clickName: 'Click a name above to hide or show it.',
     quoteNote: 'Show the price in Divines, Exalted or Chaos.',
     inNum: (n: string) => `in ${n}`,
@@ -83,7 +84,7 @@ const T = dict({
     noLifecycle: 'No past-league history for this item yet (needs finished leagues in the backfill).',
     league: 'League',
     cellTip: (suspect: string | null, vol: string, hours: number) =>
-      (suspect ? 'suspect data, left out of the lifecycle prior: ' + suspect + '\n' : '') + 'vol ' + vol + ' Div, ' + hours + ' h traded',
+      (suspect ? 'suspect data, left out of the lifecycle prior: ' + suspect + '\n' : '') + 'vol ' + vol + ' {U}, ' + hours + ' h traded',
     medianOfLeagues: 'median of leagues',
     levelTip: (med: string, lo: string, hi: string, n: number) => `index ${med} (${lo}–${hi}), n=${n}`,
     peak: 'peak phase',
@@ -109,17 +110,17 @@ const T = dict({
     confidence: (c) => `уверенность: ${c}`,
     worst: 'худшая лига',
     purchasingPower: 'покупательная способность',
-    medianRange: 'медиана в Div (худшая..лучшая)',
+    medianRange: 'медиана в {U} (худшая..лучшая)',
     leagues: 'лиги',
     sellAround: 'продавать около',
     youHold: 'у вас',
     oneVerdict: 'Один вердикт на предмет по периоду',
     oneVerdictTail: ' и правилам из панели контекста: то же Ожидаемое, что на страницах «Решить», «Сегодня» и «Рынок». ',
     compare: 'Сравнить в «Решить» →',
-    priceDiv: 'Цена (Div)',
-    priceEx: 'Цена (Ex)',
-    vol24Div: 'Объём 24ч (Div)',
-    volItemsNote: 'В штуках этого предмета, а не в Divine.',
+    priceDiv: 'Цена ({U})',
+    priceEx: 'Цена ({O})',
+    vol24Div: 'Объём 24ч ({U})',
+    volItemsNote: 'В штуках этого предмета, а не в {U1}.',
     vol24Items: 'Объём 24ч (шт.)',
     hoursTraded: 'Часы сделок',
     stockNote: 'Маленькое число — изменение выставленного запаса за 24ч.',
@@ -128,11 +129,11 @@ const T = dict({
     priceConf: 'Надёжность цены',
     firstSeen: 'Впервые замечен',
     note: 'Примечание',
-    pricedInEx: 'цена в Ex (1 Div = 1 Div)',
+    pricedInEx: 'цена в {O} (1 {U} = 1 {U})',
     across: 'Этот предмет в разных лигах',
     indexTip: 'Цена, делённая на стартовую цену той же лиги',
     index: 'индекс к старту (×)',
-    priceInDiv: 'цена в Div',
+    priceInDiv: 'цена в {U}',
     thisLeagueDay: 'эта лига: день',
     priorTip: 'Всего несколько прошлых лиг: приор с большой неопределённостью, а не прогноз',
     priorTag: 'прошлые лиги — приоры, а не прогнозы',
@@ -142,7 +143,7 @@ const T = dict({
     mayNotApply: ' Прошлые лиги могут быть неприменимы.',
     noLeagueHistory: 'Истории по лигам для этого предмета пока нет.',
     howIndex: 'Как читать: x = дни от старта каждой лиги. Бледные линии: прошлые лиги; закрашенная полоса: их диапазон (от минимума до максимума); золотая линия: их медиана; жирная красная: эта лига. Каждая лига поделена на свою стартовую цену, так что ×2 = вдвое выше её стартовой цены.',
-    howDiv: 'Цена в Div по дням лиги. Лиги стартуют с разных уровней цен, поэтому полоса и медиана показаны только в режиме индекса.',
+    howDiv: 'Цена в {U} по дням лиги. Лиги стартуют с разных уровней цен, поэтому полоса и медиана показаны только в режиме индекса.',
     clickName: 'Щёлкните по названию выше, чтобы скрыть или показать линию.',
     quoteNote: 'Показать цену в Divine, Exalted или Chaos.',
     inNum: (n) => `в ${n}`,
@@ -163,7 +164,7 @@ const T = dict({
     noLifecycle: 'Истории прошлых лиг для этого предмета пока нет (нужны завершённые лиги в загруженной истории).',
     league: 'Лига',
     cellTip: (suspect, vol, hours) =>
-      (suspect ? 'подозрительные данные, исключены из приора по циклу лиги: ' + suspect + '\n' : '') + 'объём ' + vol + ' Div, часов со сделками: ' + hours,
+      (suspect ? 'подозрительные данные, исключены из приора по циклу лиги: ' + suspect + '\n' : '') + 'объём ' + vol + ' {U}, часов со сделками: ' + hours,
     medianOfLeagues: 'медиана лиг',
     levelTip: (med, lo, hi, n) => `индекс ${med} (${lo}–${hi}), n=${n}`,
     peak: 'фаза пика',
@@ -258,7 +259,7 @@ const INTERVAL_SEC: Record<Interval, number> = { '1h': 3600, '4h': 4 * 3600, '1d
             }
             @if (v.n) { <span><span class="muted" appTerm="leagues">{{ t.leagues }}</span> <span class="mono">{{ v.n }}</span></span> }
             @if (v.sellAt) { <span><span class="muted" appTerm="sellAround">{{ t.sellAround }}</span> {{ v.sellAt }}</span> }
-            @if (v.held) { <span><span class="muted" appTerm="youHold">{{ t.youHold }}</span> <span class="mono">{{ v.held | compact }} ({{ v.heldValueDiv | price }} Div)</span></span> }
+            @if (v.held) { <span><span class="muted" appTerm="youHold">{{ t.youHold }}</span> <span class="mono">{{ v.held | compact }} ({{ v.heldValueDiv | price }} {{ u }})</span></span> }
           </div>
           <p>{{ v.reason }}</p>
           <span class="muted">{{ t.oneVerdict }}{{ viewCtx.ctx()?.spanLabel ? ' (' + viewCtx.ctx()!.spanLabel + ')' : '' }}{{ t.oneVerdictTail }}</span>
@@ -267,7 +268,7 @@ const INTERVAL_SEC: Record<Interval, number> = { '1h': 3600, '4h': 4 * 3600, '1d
       }
       <div class="panel kv" data-help="item.stats">
         <div><span class="k" appTerm="div">{{ t.priceDiv }}</span><span class="v">{{ r.priceDiv | price }}</span></div>
-        <div><span class="k" appTerm="ex">{{ t.priceEx }}</span><span class="v">{{ r.priceEx | price }}</span></div>
+        <div><span class="k" [appTerm]="otherTerm">{{ t.priceEx }}</span><span class="v">{{ r.priceEx | price }}</span></div>
         <div><span class="k" appTerm="chg">1h</span><span class="v" [class]="sign(r.chg1h)">{{ r.chg1h | pct }}</span></div>
         <div><span class="k" appTerm="chg">24h</span><span class="v" [class]="sign(r.chg24h)">{{ r.chg24h | pct }}</span></div>
         <div><span class="k" appTerm="chg">7d</span><span class="v" [class]="sign(r.chg7d)">{{ r.chg7d | pct }}</span></div>
@@ -278,7 +279,7 @@ const INTERVAL_SEC: Record<Interval, number> = { '1h': 3600, '4h': 4 * 3600, '1d
         <div><span class="k" appTerm="zScore" [termNote]="t.rsiNote">z / RSI</span><span class="v">{{ r.zValue | fixed: 2 }} / {{ r.rsi14 | fixed: 0 }}</span></div>
         <div><span class="k" appTerm="priceConf">{{ t.priceConf }}</span><span class="v">{{ r.confidence | fixed: 2 }}</span></div>
         <div><span class="k">{{ t.firstSeen }}</span><span class="v">{{ d()!.firstSeen | tbDate }}</span></div>
-        @if (d()!.pricedIn === 'ex') { <div><span class="k" appTerm="pricedInEx">{{ t.note }}</span><span class="v muted">{{ t.pricedInEx }}</span></div> }
+        @if (r.pricedInEx) { <div><span class="k" appTerm="pricedInEx">{{ t.note }}</span><span class="v muted">{{ t.pricedInEx }}</span></div> }
       </div>
     </ng-template></app-load-state>
     @if (detail.hasValue() && !d()) { <app-page-help key="item" /> }
@@ -411,6 +412,8 @@ export class ItemPage {
   protected readonly leagues = inject(LeagueService);
   protected readonly sign = signClass;
   protected readonly t = T;
+  protected readonly u = U;
+  protected readonly otherTerm = OTHER;
   /** Route parameter (component input binding). */
   readonly itemId = input.required<string>();
   private readonly id = computed(() => Number(this.itemId()));
@@ -431,7 +434,7 @@ export class ItemPage {
 
   protected readonly detail = resource({ params: this.key, loader: ({ params: p, abortSignal }) => this.api.item(p.league, p.item, abortSignal) });
   protected readonly d = computed(() => (this.detail.hasValue() ? this.detail.value() : null));
-  protected readonly pricedIn = computed<Numeraire>(() => (this.d()?.pricedIn === 'ex' ? 'ex' : 'div'));
+  protected readonly pricedIn = computed<Numeraire>(() => parseUnit(this.d()?.pricedIn) ?? 'div');
   protected readonly numeraire = computed<Numeraire>(() => this.numSel() ?? this.pricedIn());
   protected readonly maAvailable = computed(() => this.numeraire() === this.pricedIn());
 
@@ -466,7 +469,7 @@ export class ItemPage {
   });
   protected readonly lc = computed(() => (this.lifecycle.hasValue() ? this.lifecycle.value() : null));
   protected readonly exUnit = computed(() => this.lc()?.row.pricedInEx ?? false);
-  protected readonly lcUnit = computed(() => (this.exUnit() ? 'Ex' : 'Div'));
+  protected readonly lcUnit = computed(() => (this.exUnit() ? O : U));
   protected readonly phaseCols = computed(() => {
     const lc = this.lc();
     if (!lc) return [];

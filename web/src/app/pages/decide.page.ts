@@ -15,6 +15,7 @@ import { PoedbLinkComponent } from '../shared/poedb-link.component';
 import { PageHelpComponent } from '../help/page-help.component';
 import { TermDirective } from '../help/tip';
 import { dict, plural } from '../core/i18n';
+import { IN_EX, U } from '../core/unit';
 
 // Decide: every asset (exchange items, uniques, non-unique bases) with one verdict, all measured against the same
 // yardstick (purchasing power to the player's horizon). The verdicts and numbers come from the API; this page only
@@ -36,17 +37,17 @@ const HEADERS: readonly Header[] = dict<readonly Header[]>({
     { key: 'price', label: 'Price', num: true, sort: true, tip: 'Current price per unit (before launch: past leagues at the same league day)', term: 'div' },
     { key: 'label', label: 'Verdict', term: 'verdict', sort: true },
     { key: 'expected', label: 'Expected', num: true, sort: true, term: 'expected',
-      tip: 'The headline, the same on every page: past leagues\' median move against holding Divines over the span, pulled towards 0 when few leagues agree, after the round-trip cost. Lists rank by it.' },
+      tip: 'The headline, the same on every page: past leagues\' median move against holding {Us} over the span, pulled towards 0 when few leagues agree, after the round-trip cost. Lists rank by it.' },
     { key: 'conf', label: 'Confidence', sort: true, term: 'confidence', tip: 'high: 4+ leagues, 80%+ agree · medium: 3+ leagues, 60%+ agree · low: less' },
     { key: 'worst', label: 'Worst league', num: true, sort: true, term: 'worstNet',
       tip: 'The worst past league after the round-trip cost: what "Store of value" ranks by (safety first).' },
     { key: 'vsBasket', label: 'Purchasing power', num: true, sort: true, noise: true,
-      tip: 'Expected change in what it can buy: its median move in Divines combined with the Divine\'s own change against everything else. Comparable across every row, the Divine included', term: 'purchasingPower' },
-    { key: 'moveDiv', label: 'Median in Div (worst..best)', num: true, sort: true, noise: true, tip: 'Raw median move in Divines over the span, with the worst and best league, before costs and before allowing for few leagues', term: 'range' },
+      tip: 'Expected change in what it can buy: its median move in {Us} combined with the {U1}\'s own change against everything else. Comparable across every row, the {U1} included', term: 'purchasingPower' },
+    { key: 'moveDiv', label: 'Median in {U} (worst..best)', num: true, sort: true, noise: true, tip: 'Raw median move in {Us} over the span, with the worst and best league, before costs and before allowing for few leagues', term: 'range' },
     { key: 'n', label: 'Leagues', num: true, sort: true, noise: true, tip: 'Past leagues behind the move', term: 'leagues' },
-    { key: 'vol', label: 'Vol 24h', num: true, sort: true, noise: true, tip: 'Divines traded in the last 24 hours (exchange items): liquid from the rules\' line', term: 'minLiq' },
+    { key: 'vol', label: 'Vol 24h', num: true, sort: true, noise: true, tip: '{Us} traded in the last 24 hours (exchange items): liquid from the rules\' line', term: 'minLiq' },
     { key: 'sellAt', label: 'Sell around', sort: true, tip: 'For buys and holds: the phase it usually peaks in', term: 'sellAround' },
-    { key: 'held', label: 'You hold', num: true, sort: true, tip: 'From your stash (exchange items only), value in Div', term: 'youHold' },
+    { key: 'held', label: 'You hold', num: true, sort: true, tip: 'From your stash (exchange items only), value in {U}', term: 'youHold' },
     { key: 'reason', label: 'Why' },
   ],
   ru: [
@@ -55,17 +56,17 @@ const HEADERS: readonly Header[] = dict<readonly Header[]>({
     { key: 'price', label: 'Цена', num: true, sort: true, tip: 'Текущая цена за штуку (до старта: прошлые лиги в тот же день лиги)', term: 'div' },
     { key: 'label', label: 'Вердикт', term: 'verdict', sort: true },
     { key: 'expected', label: 'Ожидаемое', num: true, sort: true, term: 'expected',
-      tip: 'Главное число, одинаковое на всех страницах: медианное движение в прошлых лигах против хранения Divine за период, прижатое к 0, когда согласны немногие лиги, после издержек на сделку туда и обратно. Списки упорядочены по нему.' },
+      tip: 'Главное число, одинаковое на всех страницах: медианное движение в прошлых лигах против хранения {U1} за период, прижатое к 0, когда согласны немногие лиги, после издержек на сделку туда и обратно. Списки упорядочены по нему.' },
     { key: 'conf', label: 'Уверенность', sort: true, term: 'confidence', tip: 'высокая: 4+ лиги, согласны 80%+ · средняя: 3+ лиги, согласны 60%+ · низкая: меньше' },
     { key: 'worst', label: 'Худшая лига', num: true, sort: true, term: 'worstNet',
       tip: 'Худшая прошлая лига после издержек на сделку туда и обратно: по ней упорядочен вердикт «Хранить» (сначала надёжность).' },
     { key: 'vsBasket', label: 'Покупательная способность', num: true, sort: true, noise: true,
-      tip: 'Ожидаемое изменение того, что на это можно купить: медианное движение в Divine вместе с изменением самого Divine относительно всего остального. Сравнимо во всех строках, включая Divine', term: 'purchasingPower' },
-    { key: 'moveDiv', label: 'Медиана в Div (худшая..лучшая)', num: true, sort: true, noise: true, tip: 'Сырое медианное движение в Divine за период, с худшей и лучшей лигой, до издержек и без поправки на малое число лиг', term: 'range' },
+      tip: 'Ожидаемое изменение того, что на это можно купить: медианное движение в {U1} вместе с изменением самого {U1} относительно всего остального. Сравнимо во всех строках, включая {U1}', term: 'purchasingPower' },
+    { key: 'moveDiv', label: 'Медиана в {U} (худшая..лучшая)', num: true, sort: true, noise: true, tip: 'Сырое медианное движение в {U1} за период, с худшей и лучшей лигой, до издержек и без поправки на малое число лиг', term: 'range' },
     { key: 'n', label: 'Лиги', num: true, sort: true, noise: true, tip: 'Сколько прошлых лиг стоит за движением', term: 'leagues' },
-    { key: 'vol', label: 'Объём 24ч', num: true, sort: true, noise: true, tip: 'Сколько Divine наторговано за последние 24 часа (предметы биржи): ликвидно от порога в правилах', term: 'minLiq' },
+    { key: 'vol', label: 'Объём 24ч', num: true, sort: true, noise: true, tip: 'Сколько {U1} наторговано за последние 24 часа (предметы биржи): ликвидно от порога в правилах', term: 'minLiq' },
     { key: 'sellAt', label: 'Продать около', sort: true, tip: 'Для покупок и удержания: фаза, в которой обычно пик', term: 'sellAround' },
-    { key: 'held', label: 'У вас', num: true, sort: true, tip: 'Из вашего тайника (только предметы биржи), стоимость в Div', term: 'youHold' },
+    { key: 'held', label: 'У вас', num: true, sort: true, tip: 'Из вашего тайника (только предметы биржи), стоимость в {U}', term: 'youHold' },
     { key: 'reason', label: 'Почему' },
   ],
 });
@@ -254,14 +255,14 @@ const FOCUS_HIDES = new Set(['Vendor', 'Check']);
           <div class="facts">
             <span><span class="k" appTerm="phase">{{ t.span }}</span><strong>{{ d.from }} → {{ d.to }}</strong></span>
             @if (d.horizon) { <span><span class="k" appTerm="horizon">{{ t.horizon }}</span>{{ d.horizon }}</span> }
-            <span><span class="k" appTerm="sellBar">{{ t.sellBar }}</span><span class="mono">{{ d.thresholds.minSellEx | compact }} Ex ≈ {{ d.minSellDiv | price }} Div</span></span>
+            <span><span class="k" appTerm="sellBar">{{ t.sellBar }}</span><span class="mono">{{ d.thresholds.minSellEx | compact }} Ex@if (!inEx) { ≈ {{ d.minSellDiv | price }} {{ unit }} }</span></span>
             <span><span class="k" appTerm="priceLeague">{{ t.prices }}</span>{{ d.priceBasis }}</span>
           </div>
           <p class="muted">{{ t.every1 }}<strong appTerm="expected">{{ t.expected }}</strong>{{ t.every2 }}</p>
           <div class="rules" data-help="decide.thresholds">
             <span>{{ t.rulesInForce }}</span>
             @for (t of rules; track t.key) {
-              <span [class.changed]="d.thresholds[t.key] !== d.defaults[t.key]" [title]="t.tip">{{ t.label }} {{ ruleText(t.key, d.thresholds[t.key]) }}</span>
+              <span [class.changed]="d.thresholds[t.key] !== d.defaults[t.key]" [title]="t.tip">{{ t.label }} {{ ruleText(t.key, d.thresholds[t.key], view.perDiv()) }}</span>
             }
             @if (decide.isLoading()) { <span>{{ t.updating }}</span> }
           </div>
@@ -357,7 +358,7 @@ const FOCUS_HIDES = new Set(['Vendor', 'Check']);
                     @if (vis().has('n')) { <td class="num">{{ r.n }}</td> }
                     @if (vis().has('vol')) { <td class="num">{{ r.vol24hDiv | compact }}</td> }
                     @if (vis().has('sellAt')) { <td class="muted">{{ r.sellAt }}</td> }
-                    @if (vis().has('held')) { <td class="num">@if (r.held) { {{ r.held | compact }} <span class="muted">({{ r.heldValueDiv | price }} Div)</span> }</td> }
+                    @if (vis().has('held')) { <td class="num">@if (r.held) { {{ r.held | compact }} <span class="muted">({{ r.heldValueDiv | price }} {{ u }})</span> }</td> }
                     @if (vis().has('reason')) { <td class="reason">{{ r.reason }}</td> }
                   </tr>
                 } @empty {
@@ -396,6 +397,9 @@ export class DecidePage {
   private readonly query = inject(ActivatedRoute).snapshot.queryParamMap;
   protected readonly headers = HEADERS;
   protected readonly t = T;
+  protected readonly u = U;
+  protected readonly inEx = IN_EX;
+  protected readonly unit = U;
   protected readonly kindLabel = kindLabel;
   protected readonly confLabel = confLabel;
   protected readonly sign = signClass;
@@ -407,7 +411,7 @@ export class DecidePage {
   protected readonly rules = RULES;
   protected readonly ruleText = ruleText;
   protected readonly rankedBy = RANKED_BY;
-  private readonly view = inject(ViewService);
+  protected readonly view = inject(ViewService);
   protected readonly vis = inject(ColumnsService).visible('decide', HEADERS);
 
   // League, span and rules come from the context bar (sent with every call): the same verdicts every page uses.

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
+using Ledger.Core;
 using Ledger.Core.Analytics;
 using Ledger.Data;
 using Microsoft.Extensions.Logging;
@@ -30,13 +31,15 @@ public sealed class Deriver(MarketRepository markets, DerivedRepository derived,
         {
             if (league.Private || league.LastHour is null) continue;
             changed |= await DeriveLeagueAsync(league, anchors, full, ct);
+            if (await derived.MissingExSignalsAsync(league.Id, ct)) await FillExSignalsAsync(league, anchors, ct);
         }
-        if (changed || full)
+        if (changed || full || await derived.MissingChaosLifecycleAsync(ct))
         {
             await RebuildCurvesAsync(ct);
             await RebuildLifecycleAsync(anchors, ct);
             await RebuildLongTermAsync(ct);
         }
+        else if (await derived.MissingExLongTermAsync(ct)) await RebuildLongTermAsync(ct);
     }
 
     public async Task<bool> DeriveLeagueAsync(LeagueRow league, AnchorIds anchors, bool full, CancellationToken ct)
@@ -70,6 +73,7 @@ public sealed class Deriver(MarketRepository markets, DerivedRepository derived,
                 if (rates.ChaosDiv is double cd) index.Add((hour, "chaos_div", cd));
                 index.Add((hour, "volume_ex", p.Activity.VolumeEx));
                 if (rates.DivEx is > 0) index.Add((hour, "volume_div", p.Activity.VolumeEx / rates.DivEx.Value));
+                if (rates.ChaosEx is > 0) index.Add((hour, "volume_chaos", p.Activity.VolumeEx / rates.ChaosEx.Value));
                 index.Add((hour, "markets_listed", p.Activity.MarketsListed));
                 index.Add((hour, "markets_active", p.Activity.MarketsActive));
                 index.Add((hour, "items_traded", p.Activity.ItemsTraded));
@@ -82,7 +86,7 @@ public sealed class Deriver(MarketRepository markets, DerivedRepository derived,
         var lookback = from.AddDays(-8);
         var stats = new List<(int, ItemStat)>();
         var candles = new List<(int, string, Candle)>();
-        var latest = new List<(int, DateTime, string, double[])>();
+        var latest = new List<(int, DateTime, string, double[], string?, string?)>();
         long statRows = 0;
         await foreach (var (item, rows) in derived.PricesByItemAsync(league.Id, lookback, ct))
         {
@@ -104,7 +108,8 @@ public sealed class Deriver(MarketRepository markets, DerivedRepository derived,
                     .GroupBy(x => x.Hour / (4 * 3600))
                     .Select(g => useEx ? g.Last().PriceEx : g.Last().PriceDiv)
                     .ToArray();
-                latest.Add((item, DateTimeOffset.FromUnixTimeSeconds(lastStat.Hour).UtcDateTime, JsonSerializer.Serialize(lastStat, Json), spark));
+                latest.Add((item, DateTimeOffset.FromUnixTimeSeconds(lastStat.Hour).UtcDateTime, JsonSerializer.Serialize(lastStat, Json), spark,
+                    ExSignals(item, series, anchors), ChaosSignals(item, rows, anchors)));
             }
 
             if (stats.Count > 200_000) { await derived.WriteStatsAsync(league.Id, stats, ct); stats.Clear(); }
@@ -118,6 +123,39 @@ public sealed class Deriver(MarketRepository markets, DerivedRepository derived,
         log.LogInformation("source={Source} league={League}: derived from {From:u} to {To:u}: {Prices} prices, {Stats} stats in {Elapsed:F1}s",
             "derive", league.Name, from, last, priceRows, statRows, sw.Elapsed.TotalSeconds);
         return true;
+    }
+
+    /// <summary>z and RSI of the item's last hour measured in Exalted. The Exalted Orb itself, constant there, keeps its Divine ones.</summary>
+    private static string ExSignals(int item, IReadOnlyList<SeriesObs> series, AnchorIds anchors)
+    {
+        var s = Indicators.Compute(series, series[^1].Hour, useEx: item != anchors.Exalted)[^1];
+        return JsonSerializer.Serialize(new { z = s.ZValue, rsi = s.Rsi14 }, Json);
+    }
+
+    /// <summary>z and RSI of the item's last hour measured in Chaos. The Chaos Orb itself, constant there, is measured in Exalted.</summary>
+    private static string ChaosSignals(int item, IReadOnlyList<PriceRow> rows, AnchorIds anchors)
+    {
+        var self = item == anchors.Chaos;
+        var series = rows.Select(r => new SeriesObs(Unix(r.Hour), self ? r.PriceEx : r.PriceChaos, r.PriceEx, r.VolItem, r.VolEx, r.StockItem, r.Confidence)).ToList();
+        var s = Indicators.Compute(series, series[^1].Hour)[^1];
+        return JsonSerializer.Serialize(new { z = s.ZValue, rsi = s.Rsi14 }, Json);
+    }
+
+    /// <summary>One-off per league: Exalted and Chaos signals for latest rows derived before they existed (also ended leagues).</summary>
+    private async Task FillExSignalsAsync(LeagueRow league, AnchorIds anchors, CancellationToken ct)
+    {
+        var sw = Stopwatch.StartNew();
+        var rows = new List<(int, string, string)>();
+        await foreach (var (item, prices) in derived.PricesByItemAsync(league.Id, league.FirstSeen, ct))
+        {
+            var from = prices[^1].Hour.AddDays(-8);
+            var recent = prices.Where(r => r.Hour >= from).ToList();
+            rows.Add((item, ExSignals(item, recent
+                .Select(r => new SeriesObs(Unix(r.Hour), r.PriceDiv, r.PriceEx, r.VolItem, r.VolEx, r.StockItem, r.Confidence)).ToList(), anchors),
+                ChaosSignals(item, recent, anchors)));
+        }
+        await derived.SetExSignalsAsync(league.Id, rows, ct);
+        log.LogInformation("source={Source} league={League}: Exalted signals for {Items} items in {Elapsed:F1}s", "derive", league.Name, rows.Count, sw.Elapsed.TotalSeconds);
     }
 
     /// <summary>
@@ -166,7 +204,7 @@ public sealed class Deriver(MarketRepository markets, DerivedRepository derived,
             var start = l.Start!.Value;
             await foreach (var (item, rows) in derived.PricesByItemAsync(l.Id, start, ct))
             {
-                var series = rows.Select(r => ((r.Hour - start).TotalHours, r.PriceDiv, r.PriceEx, r.VolEx, r.PriceDiv > 0 ? r.PriceEx / r.PriceDiv : 0)).ToList();
+                var series = rows.Select(r => ((r.Hour - start).TotalHours, r.PriceDiv, r.PriceEx, r.VolEx, r.PriceDiv > 0 ? r.PriceEx / r.PriceDiv : 0, r.PriceChaos)).ToList();
                 var pv = Lifecycle.PhaseValues(series);
                 if (pv.Count == 0) continue;
                 foreach (var v in pv) values.Add((l.Id, item, v));
@@ -211,21 +249,26 @@ public sealed class Deriver(MarketRepository markets, DerivedRepository derived,
             foreach (var (segment, from) in segments)
             {
                 var daily = await derived.DailyByItemAsync(perm.Id, from, ct);
-                var items = new List<(int, ItemLongTerm)>();
-                var holds = new List<(int, HoldStats)>();
-                var events = new List<(int, EventEffect)>();
-                foreach (var (item, s) in daily)
+                foreach (var unit in Unit.All)
                 {
-                    if (s.Count < 14) continue;
-                    items.Add((item, LongTerm.Summary(s)));
-                    foreach (var h in LongTerm.Horizons)
-                        if (LongTerm.Hold(s, h) is { } hs) holds.Add((item, hs));
-                    if (LongTerm.AroundEvents(s, "league_start", starts) is { } e1) events.Add((item, e1));
-                    if (LongTerm.AroundEvents(s, "league_end", ends) is { } e2) events.Add((item, e2));
+                    using var inUnit = Unit.Use(unit);
+                    var items = new List<(int, ItemLongTerm)>();
+                    var holds = new List<(int, HoldStats)>();
+                    var events = new List<(int, EventEffect)>();
+                    foreach (var (item, days) in daily)
+                    {
+                        var s = LongTerm.InUnit(days);
+                        if (s.Count < 14) continue;
+                        items.Add((item, LongTerm.Summary(s)));
+                        foreach (var h in LongTerm.Horizons)
+                            if (LongTerm.Hold(s, h) is { } hs) holds.Add((item, hs));
+                        if (LongTerm.AroundEvents(s, "league_start", starts) is { } e1) events.Add((item, e1));
+                        if (LongTerm.AroundEvents(s, "league_end", ends) is { } e2) events.Add((item, e2));
+                    }
+                    await derived.ReplaceLongTermAsync(perm.Id, segment, unit, items, holds, events, ct);
+                    log.LogInformation("source={Source} league={League}: long-term {Segment} in {Unit}: {Items} items, {Starts} starts, {Ends} ends",
+                        "derive", perm.Name, segment, unit, items.Count, starts.Count, ends.Count);
                 }
-                await derived.ReplaceLongTermAsync(perm.Id, segment, items, holds, events, ct);
-                log.LogInformation("source={Source} league={League}: long-term {Segment}: {Items} items, {Starts} starts, {Ends} ends",
-                    "derive", perm.Name, segment, items.Count, starts.Count, ends.Count);
             }
         }
     }

@@ -22,11 +22,12 @@ import { PageHelpComponent } from '../help/page-help.component';
 import { TermDirective } from '../help/tip';
 import { VERDICTS } from './decide.page';
 import { dict } from '../core/i18n';
+import { O, U } from '../core/unit';
 
 const T = dict({
   en: {
     range: { all: 'whole league', d30: 'last 30 days', d7: 'last 7 days' },
-    askingDiv: 'asking price (Div)',
+    askingDiv: 'asking price ({U})',
     copiesListed: 'copies listed',
     col: {
       name: 'Name', baseType: 'Base', category: 'Category', type: 'Type', listings: 'Listed', levelRequired: 'Lvl req', dropLevel: 'Drop lvl',
@@ -45,14 +46,14 @@ const T = dict({
     empty: 'No unique prices yet.',
     items: 'items',
     of: (n: number) => ` (of ${n})`,
-    worth: 'worth ≥ 1 Div',
+    worth: 'worth ≥ 1 {U}',
     topCategory: 'top category:',
     search: 'Search',
     searchPh: 'name, base or category',
     type: 'Type',
     all: 'all',
     category: 'Category',
-    minDiv: 'Min Div',
+    minDiv: 'Min {U}',
     minListedNote: 'Hides rows with fewer listings: their price is a guess.',
     minListed: 'Min listed',
     maxLvlNote: 'Hides uniques you cannot equip yet at this level.',
@@ -71,7 +72,7 @@ const T = dict({
     close: 'close',
     suspectData: 'suspect data',
     value: 'value',
-    inEx: 'in Ex',
+    inEx: 'in {O}',
     listed: 'listed',
     levelReq: 'level req',
     dropLevel: 'drop level',
@@ -86,12 +87,12 @@ const T = dict({
     dayByDay: (l: string) => `${l}, day by day`,
     timeRange: 'Time range',
     lineLabel: 'Line:',
-    lineText: 'the typical asking price that day, in Divines.',
+    lineText: 'the typical asking price that day, in {Us}.',
     barsLabel: 'Bars:',
     barsText: 'how many copies were listed for sale that day: more copies, easier to buy or sell. The bottom axis is the league\'s day; blank stretches are days with no data. Source: poe2scout, one point per day (asking prices, not sales). The price at the top left is poe.ninja\'s latest, which it recalculates about once a day.',
     noDaily: (l: string) => `No day-by-day history for ${l} yet. poe.ninja's latest price is at the top left.`,
     pastHead: 'Past leagues (poe2scout asking prices — supplementary)',
-    pastHeadTail: ', Div by league day',
+    pastHeadTail: ', {U} by league day',
     pastNote: 'Faint lines: past leagues; bold: this league. All poe2scout asking prices, not sales.',
     focusWhy: 'suspect prices (too few listings) and past-league data from fewer leagues than the rules need',
     ninja7dCol: 'poe.ninja 7d',
@@ -102,7 +103,7 @@ const T = dict({
   },
   ru: {
     range: { all: 'вся лига', d30: 'последние 30 дней', d7: 'последние 7 дней' },
-    askingDiv: 'запрашиваемая цена (Div)',
+    askingDiv: 'запрашиваемая цена ({U})',
     copiesListed: 'выставлено копий',
     col: {
       name: 'Название', baseType: 'База', category: 'Категория', type: 'Тип', listings: 'Выставлено', levelRequired: 'Треб. ур.', dropLevel: 'Ур. дропа',
@@ -121,14 +122,14 @@ const T = dict({
     empty: 'Цен уникальных предметов пока нет.',
     items: 'предметов',
     of: (n) => ` (из ${n})`,
-    worth: 'стоят ≥ 1 Div',
+    worth: 'стоят ≥ 1 {U}',
     topCategory: 'главная категория:',
     search: 'Поиск',
     searchPh: 'название, база или категория',
     type: 'Тип',
     all: 'все',
     category: 'Категория',
-    minDiv: 'Мин. Div',
+    minDiv: 'Мин. {U}',
     minListedNote: 'Скрывает строки с меньшим числом предложений: их цена — догадка.',
     minListed: 'Мин. выставлено',
     maxLvlNote: 'Скрывает уникальные предметы, которые на этом уровне ещё нельзя надеть.',
@@ -147,7 +148,7 @@ const T = dict({
     close: 'закрыть',
     suspectData: 'подозрительные данные',
     value: 'цена',
-    inEx: 'в Ex',
+    inEx: 'в {O}',
     listed: 'выставлено',
     levelReq: 'треб. уровень',
     dropLevel: 'уровень дропа',
@@ -162,12 +163,12 @@ const T = dict({
     dayByDay: (l) => `${l}, по дням`,
     timeRange: 'Период времени',
     lineLabel: 'Линия:',
-    lineText: 'типичная запрашиваемая цена за день, в Divine.',
+    lineText: 'типичная запрашиваемая цена за день, в {U1}.',
     barsLabel: 'Столбики:',
     barsText: 'сколько копий было выставлено на продажу в этот день: чем больше, тем проще купить или продать. Нижняя ось — день лиги; пустые участки — дни без данных. Источник: poe2scout, одна точка в день (запрашиваемые цены, не продажи). Цена слева вверху — последняя от poe.ninja, он пересчитывает её примерно раз в день.',
     noDaily: (l) => `Истории по дням для ${l} пока нет. Последняя цена poe.ninja — слева вверху.`,
     pastHead: 'Прошлые лиги (запрашиваемые цены poe2scout — дополнительно)',
-    pastHeadTail: ', Div по дням лиги',
+    pastHeadTail: ', {U} по дням лиги',
     pastNote: 'Бледные линии: прошлые лиги; жирная: эта лига. Везде запрашиваемые цены poe2scout, а не продажи.',
     focusWhy: 'подозрительные цены (слишком мало предложений) и данные прошлых лиг из меньшего числа лиг, чем требуют правила',
     ninja7dCol: 'poe.ninja 7д',
@@ -295,8 +296,8 @@ const HEADERS: Header[] = [
   { key: 'baseType', label: T.col.baseType },
   { key: 'category', label: T.col.category },
   { key: 'type', label: T.col.type },
-  { key: 'valueDiv', label: 'Div', term: 'div', num: true },
-  { key: 'valueEx', label: 'Ex', term: 'ex', num: true },
+  { key: 'valueDiv', label: U, term: U.toLowerCase(), num: true },
+  { key: 'valueEx', label: O, term: O.toLowerCase(), num: true },
   { key: 'listings', label: T.col.listings, term: 'listings', num: true, tip: T.tip.listings },
   { key: 'levelRequired', label: T.col.levelRequired, term: 'levelReq', num: true },
   { key: 'dropLevel', label: T.col.dropLevel, term: 'dropLevel', num: true, tip: T.tip.dropLevel },
@@ -425,7 +426,7 @@ function browserStorage(): Storage | null {
                 </div>
               </div>
               <div class="kv">
-                <div><span class="k">{{ t.value }}</span><span class="v">{{ s.valueDiv | price }} Div</span></div>
+                <div><span class="k">{{ t.value }}</span><span class="v">{{ s.valueDiv | price }} {{ u }}</span></div>
                 <div><span class="k">{{ t.inEx }}</span><span class="v">{{ s.valueEx | price }}</span></div>
                 <div><span class="k" appTerm="listings">{{ t.listed }}</span><span class="v">{{ s.listings | int }}</span></div>
                 <div><span class="k" appTerm="levelReq">{{ t.levelReq }}</span><span class="v">{{ s.levelRequired ?? '—' }}</span></div>
@@ -548,6 +549,8 @@ export class UniquesPage {
   private readonly clock = inject(ClockService);
   protected readonly sign = signClass;
   protected readonly t = T;
+  protected readonly u = U;
+  protected readonly o = O;
   protected readonly categoryLabel = categoryLabel;
   protected readonly typeLabel = typeLabel;
   protected readonly priorTip = priorTip;

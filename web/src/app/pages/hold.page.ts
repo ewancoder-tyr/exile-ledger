@@ -16,6 +16,7 @@ import { PoedbLinkComponent } from '../shared/poedb-link.component';
 import { PageHelpComponent } from '../help/page-help.component';
 import { TermDirective } from '../help/tip';
 import { dict, plural } from '../core/i18n';
+import { OTHER, THIRD, UNIT, YARDSTICK } from '../core/unit';
 
 type Col = 'name' | 'category' | 'worstNet' | 'expected' | 'vsDiv' | 'vsEx' | 'vsChaos' | 'vsBasket' | 'netVsDiv' | 'range' | 'n' | 'agree' | 'vol24hDiv';
 
@@ -31,32 +32,32 @@ export const HOLD_COLS: readonly Header[] = dict<readonly Header[]>({
   en: [
     { key: 'name', label: 'Item' },
     { key: 'category', label: 'Category', noise: true },
-    { key: 'worstNet', term: 'worstNet', label: 'Worst league', num: true, tip: 'Its worst past league over this span, after the round-trip cost: the ranking. Above 0 = beat holding Divines even then' },
-    { key: 'expected', term: 'expected', label: 'Expected', num: true, tip: 'The same number every page shows: median against holding Divines, pulled towards 0 for few leagues, after costs' },
-    { key: 'vsDiv', term: 'div', label: 'In Div', num: true, tip: 'Median change of its value measured in Divine Orbs. 0% = as good as holding Divines' },
-    { key: 'vsEx', term: 'ex', label: 'In Ex', num: true, noise: true, tip: 'Median change of its value measured in Exalted Orbs' },
-    { key: 'vsChaos', term: 'chaos', label: 'In Chaos', num: true, noise: true, tip: 'Median change of its value measured in Chaos Orbs' },
+    { key: 'worstNet', term: 'worstNet', label: 'Worst league', num: true, tip: 'Its worst past league over this span, after the round-trip cost: the ranking. Above 0 = beat holding {Us} even then' },
+    { key: 'expected', term: 'expected', label: 'Expected', num: true, tip: 'The same number every page shows: median against holding {Us}, pulled towards 0 for few leagues, after costs' },
+    { key: 'vsDiv', term: UNIT, label: 'In {U}', num: true, tip: 'Median change of its value measured in {U1} Orbs. 0% = as good as holding {Us}' },
+    { key: 'vsEx', term: OTHER, label: 'In {O}', num: true, noise: true, tip: 'Median change of its value measured in {O1} Orbs' },
+    { key: 'vsChaos', term: THIRD, label: 'In {T}', num: true, noise: true, tip: 'Median change of its value measured in {T1} Orbs' },
     { key: 'vsBasket', term: 'purchasingPower', label: 'Purchasing power', num: true, tip: 'Median change against a volume-weighted basket of everything else traded: what holding it does to what you can buy' },
-    { key: 'netVsDiv', term: 'afterCosts', label: 'After costs', num: true, noise: true, tip: 'In Div, after the round-trip switching cost (buy it now, sell it back for Divines later)' },
-    { key: 'range', term: 'range', label: 'Worst..best', num: true, noise: true, tip: 'Worst and best past league, in Div, before costs' },
+    { key: 'netVsDiv', term: 'afterCosts', label: 'After costs', num: true, noise: true, tip: 'In {U}, after the round-trip switching cost (buy it now, sell it back for {Us} later)' },
+    { key: 'range', term: 'range', label: 'Worst..best', num: true, noise: true, tip: 'Worst and best past league, in {U}, before costs' },
     { key: 'n', term: 'leagues', label: 'Leagues', num: true, noise: true, tip: 'Past leagues with data for this span' },
-    { key: 'agree', term: 'beatDiv', label: 'Beat Div', num: true, tip: 'Past leagues in which holding it beat holding Divines' },
-    { key: 'vol24hDiv', term: 'vol24h', label: 'Liquid (vol 24h)', num: true, tip: 'Traded value over the last 24h, in Div. "thin" = too little volume to move real wealth in and out' },
+    { key: 'agree', term: 'beatDiv', label: 'Beat {U}', num: true, tip: 'Past leagues in which holding it beat holding {Us}' },
+    { key: 'vol24hDiv', term: 'vol24h', label: 'Liquid (vol 24h)', num: true, tip: 'Traded value over the last 24h, in {U}. "thin" = too little volume to move real wealth in and out' },
   ],
   ru: [
     { key: 'name', label: 'Предмет' },
     { key: 'category', label: 'Категория', noise: true },
-    { key: 'worstNet', term: 'worstNet', label: 'Худшая лига', num: true, tip: 'Худшая прошлая лига за этот период после издержек на обмен туда и обратно: по ней идёт сортировка. Выше 0 = даже тогда было лучше, чем держать Divine' },
-    { key: 'expected', term: 'expected', label: 'Ожидаемое', num: true, tip: 'То же число, что на всех страницах: медиана против хранения Divine, притянутая к 0 при малом числе лиг, после издержек' },
-    { key: 'vsDiv', term: 'div', label: 'В Div', num: true, tip: 'Медианное изменение стоимости в Divine Orb. 0% = так же хорошо, как держать Divine' },
-    { key: 'vsEx', term: 'ex', label: 'В Ex', num: true, noise: true, tip: 'Медианное изменение стоимости в Exalted Orb' },
-    { key: 'vsChaos', term: 'chaos', label: 'В Chaos', num: true, noise: true, tip: 'Медианное изменение стоимости в Chaos Orb' },
+    { key: 'worstNet', term: 'worstNet', label: 'Худшая лига', num: true, tip: 'Худшая прошлая лига за этот период после издержек на обмен туда и обратно: по ней идёт сортировка. Выше 0 = даже тогда было лучше, чем держать {U1}' },
+    { key: 'expected', term: 'expected', label: 'Ожидаемое', num: true, tip: 'То же число, что на всех страницах: медиана против хранения {U1}, притянутая к 0 при малом числе лиг, после издержек' },
+    { key: 'vsDiv', term: UNIT, label: 'В {U}', num: true, tip: 'Медианное изменение стоимости в {U1} Orb. 0% = так же хорошо, как держать {U1}' },
+    { key: 'vsEx', term: OTHER, label: 'В {O}', num: true, noise: true, tip: 'Медианное изменение стоимости в {O1} Orb' },
+    { key: 'vsChaos', term: THIRD, label: 'В {T}', num: true, noise: true, tip: 'Медианное изменение стоимости в {T1} Orb' },
     { key: 'vsBasket', term: 'purchasingPower', label: 'Покупательная способность', num: true, tip: 'Медианное изменение против корзины всего остального, взвешенной по объёму торгов: как хранение влияет на то, что вы сможете купить' },
-    { key: 'netVsDiv', term: 'afterCosts', label: 'После издержек', num: true, noise: true, tip: 'В Div, после стоимости перехода туда и обратно (купить сейчас, позже продать обратно за Divine)' },
-    { key: 'range', term: 'range', label: 'Худшая..лучшая', num: true, noise: true, tip: 'Худшая и лучшая прошлая лига, в Div, до издержек' },
+    { key: 'netVsDiv', term: 'afterCosts', label: 'После издержек', num: true, noise: true, tip: 'В {U}, после стоимости перехода туда и обратно (купить сейчас, позже продать обратно за {U1})' },
+    { key: 'range', term: 'range', label: 'Худшая..лучшая', num: true, noise: true, tip: 'Худшая и лучшая прошлая лига, в {U}, до издержек' },
     { key: 'n', term: 'leagues', label: 'Лиги', num: true, noise: true, tip: 'Прошлые лиги с данными за этот период' },
-    { key: 'agree', term: 'beatDiv', label: 'Лучше Div', num: true, tip: 'Прошлые лиги, в которых хранить его было выгоднее, чем Divine' },
-    { key: 'vol24hDiv', term: 'vol24h', label: 'Ликвидность (объём 24ч)', num: true, tip: 'Объём торгов за последние 24ч, в Div. «тонкий» = слишком мало объёма, чтобы перевести туда и обратно настоящий капитал' },
+    { key: 'agree', term: 'beatDiv', label: 'Лучше {U}', num: true, tip: 'Прошлые лиги, в которых хранить его было выгоднее, чем {U1}' },
+    { key: 'vol24hDiv', term: 'vol24h', label: 'Ликвидность (объём 24ч)', num: true, tip: 'Объём торгов за последние 24ч, в {U}. «тонкий» = слишком мало объёма, чтобы перевести туда и обратно настоящий капитал' },
   ],
 });
 
@@ -65,7 +66,7 @@ const T = dict({
     title: 'Where to keep your wealth',
     adviceOnly: 'advice only: you place every order yourself',
     toLongterm: 'After the league: where to hold in Standard → Long term',
-    intro: "Every number here is a median over past PoE2 leagues for this span. 'In Div' 0% means 'as good as holding Divines'. Purchasing power shows what holding it does to what you can buy.",
+    intro: "Every number here is a median over past PoE2 leagues for this span. 'In {U}' 0% means 'as good as holding {Us}'. Purchasing power shows what holding it does to what you can buy.",
     empty: 'No past-league data for this span yet.',
     span: 'span',
     switchCost: 'switching cost',
@@ -73,14 +74,14 @@ const T = dict({
     purchasingPower: 'purchasing power',
     basket: (items: number, leagues: number) => ` = against a volume-weighted basket of ${items} items, ${leagues} past leagues`,
     horizonSpan: (h: string) => `span set by your horizon: ${h}`,
-    explain: 'In a live league the numbers count only what is left of the usual move from today\'s price (a "now ±x%" tag shows how far an item already is from its typical price for this phase). Divine, Exalted and Chaos are pinned on top. The highlighted row is where history says to keep wealth over this span: Divines unless something beat them in every past league even after costs. Change the span in the context bar above.',
+    explain: 'In a live league the numbers count only what is left of the usual move from today\'s price (a "now ±x%" tag shows how far an item already is from its typical price for this phase). Divine, Exalted and Chaos are pinned on top. The highlighted row is where history says to keep wealth over this span: {Us} unless something beat them in every past league even after costs. Change the span in the context bar above.',
     rankStrong: 'Ranked by the worst past league after costs: safety first.',
     expected: 'Expected',
     rankRest: 'is the same number Decide, Today, Plan ahead and Market show for an item over this span; sort by it to see the biggest typical gain instead.',
     search: 'Search',
     searchPh: 'item name or category',
     counts: (shown: number, total: number, pinned: number) => `${shown} / ${total} items + ${pinned} pinned`,
-    focusWhy: (vol: number, leagues: number) => `thin markets (under ${vol} Div/day) and fewer than ${leagues} past leagues; the anchors always show`,
+    focusWhy: (vol: number, leagues: number) => `thin markets (under ${vol} {U}/day) and fewer than ${leagues} past leagues; the anchors always show`,
     noMatch: 'no other item matches',
     footer: 'Medians over past leagues are priors, not forecasts; 1.0 is free-to-play with a new player base. Before trading costs unless the column says otherwise. Do not move everything into one item: spread it.',
     best: 'best',
@@ -88,15 +89,15 @@ const T = dict({
     patch: 'patch',
     movedTip: (p: string) => `Already ${p} against its typical price for this phase in the live league: the numbers show what is left of the usual move from the current price.`,
     now: 'now',
-    divineYardstick: 'Divine is the yardstick: it cannot beat itself',
-    beatTip: (share: string) => `beat holding Divines in ${share} of past leagues`,
+    divineYardstick: '{U1} is the yardstick: it cannot beat itself',
+    beatTip: (share: string) => `beat holding {Us} in ${share} of past leagues`,
     thin: 'thin',
   },
   ru: {
     title: 'Где хранить капитал',
     adviceOnly: 'только советы: каждую сделку вы делаете сами',
     toLongterm: 'После лиги: где хранить в Standard → Долгий срок',
-    intro: 'Каждое число здесь — медиана по прошлым лигам PoE2 за этот период. «В Div» 0% значит «так же хорошо, как держать Divine». Покупательная способность показывает, как хранение влияет на то, что вы сможете купить.',
+    intro: 'Каждое число здесь — медиана по прошлым лигам PoE2 за этот период. «В {U}» 0% значит «так же хорошо, как держать {U1}». Покупательная способность показывает, как хранение влияет на то, что вы сможете купить.',
     empty: 'Пока нет данных прошлых лиг за этот период.',
     span: 'период',
     switchCost: 'стоимость перехода',
@@ -104,14 +105,14 @@ const T = dict({
     purchasingPower: 'покупательная способность',
     basket: (items, leagues) => ` = против корзины из ${items} ${plural(items, 'предмета', 'предметов', 'предметов')}, взвешенной по объёму, ${leagues} ${plural(leagues, 'прошлая лига', 'прошлые лиги', 'прошлых лиг')}`,
     horizonSpan: (h) => `период задан вашим горизонтом: ${h}`,
-    explain: 'В текущей лиге числа учитывают только то, что осталось от обычного движения от сегодняшней цены (метка «сейчас ±x%» показывает, насколько предмет уже отошёл от своей типичной цены для этой фазы). Divine, Exalted и Chaos закреплены сверху. Подсвеченная строка — где, по истории, стоит держать капитал за этот период: Divine, если только что-то не обгоняло их в каждой прошлой лиге даже после издержек. Период меняется в панели контекста выше.',
+    explain: 'В текущей лиге числа учитывают только то, что осталось от обычного движения от сегодняшней цены (метка «сейчас ±x%» показывает, насколько предмет уже отошёл от своей типичной цены для этой фазы). Divine, Exalted и Chaos закреплены сверху. Подсвеченная строка — где, по истории, стоит держать капитал за этот период: {U1}, если только что-то не обгоняло их в каждой прошлой лиге даже после издержек. Период меняется в панели контекста выше.',
     rankStrong: 'Сортировка по худшей прошлой лиге после издержек: сначала безопасность.',
     expected: 'Ожидаемое',
     rankRest: '— то же число, что «Решить», «Сегодня», «План» и «Рынок» показывают для предмета за этот период; отсортируйте по нему, чтобы увидеть самую большую типичную прибыль.',
     search: 'Поиск',
     searchPh: 'название предмета или категория',
     counts: (shown, total, pinned) => `${shown} / ${total} ${plural(total, 'предмет', 'предмета', 'предметов')} + ${pinned} ${plural(pinned, 'закреплённый', 'закреплённых', 'закреплённых')}`,
-    focusWhy: (vol, leagues) => `тонкие рынки (меньше ${vol} Div/день) и меньше ${leagues} ${plural(leagues, 'прошлой лиги', 'прошлых лиг', 'прошлых лиг')}; якоря видны всегда`,
+    focusWhy: (vol, leagues) => `тонкие рынки (меньше ${vol} {U}/день) и меньше ${leagues} ${plural(leagues, 'прошлой лиги', 'прошлых лиг', 'прошлых лиг')}; якоря видны всегда`,
     noMatch: 'больше ничего не найдено',
     footer: 'Медианы по прошлым лигам — это приоры, а не прогнозы; 1.0 бесплатна, и игроки будут новые. До торговых издержек, если в столбце не сказано иное. Не вкладывайте всё в один предмет: распределяйте.',
     best: 'лучшее',
@@ -119,8 +120,8 @@ const T = dict({
     patch: 'патч',
     movedTip: (p) => `Уже ${p} от своей типичной цены для этой фазы в текущей лиге: числа показывают, что осталось от обычного движения от текущей цены.`,
     now: 'сейчас',
-    divineYardstick: 'Divine — это мерило: он не может обогнать сам себя',
-    beatTip: (share) => `было лучше, чем держать Divine, в ${share} прошлых лиг`,
+    divineYardstick: '{U1} — это мерило: он не может обогнать сам себя',
+    beatTip: (share) => `было лучше, чем держать {U1}, в ${share} прошлых лиг`,
     thin: 'тонкий',
   },
 });
@@ -183,7 +184,7 @@ export function pinAnchors(rows: readonly StoreRowDto[]): { pinned: StoreRowDto[
         </div>
 
         <section class="panel" data-help="hold.table">
-          <app-focus-note [hidden]="focusHidden()" [why]="t.focusWhy(view.rules()?.minVolDiv ?? 0, view.rules()?.minLeagues ?? 3)" />
+          <app-focus-note [hidden]="focusHidden()" [why]="t.focusWhy(view.minVol(), view.rules()?.minLeagues ?? 3)" />
           <div class="table-wrap">
             <table class="grid hold">
               <thead><tr>
@@ -269,11 +270,11 @@ export class HoldPage {
   private readonly filtered = computed(() => {
     const r = this.view.rules();
     if (!this.view.focus() || !r) return this.matching();
-    return this.matching().filter((x) => x.liquid && (x.vol24hDiv ?? 0) >= r.minVolDiv && x.n >= r.minLeagues);
+    return this.matching().filter((x) => x.liquid && (x.vol24hDiv ?? 0) >= this.view.minVol() && x.n >= r.minLeagues);
   });
   protected readonly focusHidden = computed(() => this.matching().length - this.filtered().length);
   protected readonly rest = this.sort.apply(this.filtered, ACCESSORS);
 
-  protected isDivine(r: StoreRowDto): boolean { return r.anchor && r.name === ANCHOR_NAMES[0]; }
+  protected isDivine(r: StoreRowDto): boolean { return r.anchor && r.name === YARDSTICK; }
   protected val(e: Event): string { return (e.target as HTMLInputElement).value; }
 }

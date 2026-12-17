@@ -8,25 +8,26 @@ import { TermDirective } from '../help/tip';
 import { PoedbLinkComponent } from './poedb-link.component';
 import { SparklineComponent } from './sparkline.component';
 import { dict } from '../core/i18n';
+import { O, U } from '../core/unit';
 
 const T = dict({
   en: {
     item: 'Item',
     chgNote: (w: string) => `Change over the last ${w}: median price over the last 6h vs around ${w} ago.`,
-    volTip: (w: string) => `${w} traded value in Div`,
-    vol: 'Vol (Div)',
-    inEx: 'measured in Ex',
-    inDiv: 'measured in Div',
+    volTip: (w: string) => `${w} traded value in {U}`,
+    vol: 'Vol ({U})',
+    inEx: 'measured in {O}',
+    inDiv: 'measured in {U}',
     hours: (n: number) => `${n} hours with trades`,
     empty: 'no items yet',
   },
   ru: {
     item: 'Предмет',
     chgNote: (w) => `Изменение за последние ${w}: медианная цена за последние 6ч против цены примерно ${w} назад.`,
-    volTip: (w) => `Оборот за ${w} в Div`,
-    vol: 'Объём (Div)',
-    inEx: 'измерено в Ex',
-    inDiv: 'измерено в Div',
+    volTip: (w) => `Оборот за ${w} в {U}`,
+    vol: 'Объём ({U})',
+    inEx: 'измерено в {O}',
+    inDiv: 'измерено в {U}',
     hours: (n) => `Часов со сделками: ${n}`,
     empty: 'пока нет предметов',
   },
@@ -41,7 +42,7 @@ const T = dict({
     <div class="table-wrap">
     <table class="grid compact">
       <thead>
-        <tr><th>{{ t.item }}</th><th class="num" appTerm="div">Div</th><th class="num" appTerm="ex">Ex</th><th class="num" appTerm="chg" [termNote]="t.chgNote(window())">{{ window() }}</th><th class="num" appTerm="vol24h" [title]="t.volTip(window())">{{ t.vol }}</th><th appTerm="spark">7d</th></tr>
+        <tr><th>{{ t.item }}</th><th class="num" [appTerm]="u.toLowerCase()">{{ u }}</th><th class="num" [appTerm]="o.toLowerCase()">{{ o }}</th><th class="num" appTerm="chg" [termNote]="t.chgNote(window())">{{ window() }}</th><th class="num" appTerm="vol24h" [title]="t.volTip(window())">{{ t.vol }}</th><th appTerm="spark">7d</th></tr>
       </thead>
       <tbody>
         @for (r of rows(); track r.itemId) {
@@ -70,4 +71,6 @@ export class MoversTableComponent {
   protected readonly view = inject(ViewService);
   protected readonly sign = signClass;
   protected readonly t = T;
+  protected readonly u = U;
+  protected readonly o = O;
 }

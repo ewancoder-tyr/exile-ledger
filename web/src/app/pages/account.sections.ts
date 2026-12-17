@@ -45,6 +45,7 @@ const T = dict({
     langPre: 'Send',
     langOr: 'or',
     langPost: ' to switch the language of its replies and alerts; the flags in the header set it too.',
+    unitPre: 'Send', unitPost: ' to count its prices and advice in Exalts or Divines; "Count in" in the context bar sets it too.',
     expired: 'The code expired. Get a new one.',
     newCode: 'Get a new code',
     sendTo: 'Send this to',
@@ -104,6 +105,7 @@ const T = dict({
     langPre: 'Отправьте',
     langOr: 'или',
     langPost: ', чтобы сменить язык ответов и оповещений; флаги в шапке сайта тоже его меняют.',
+    unitPre: 'Отправьте', unitPost: ', чтобы цены и советы считались в Exalted или Divine; «Считать в» в панели контекста тоже это меняет.',
     expired: 'Срок кода истёк. Получите новый.',
     newCode: 'Получить новый код',
     sendTo: 'Отправьте это',
@@ -284,6 +286,7 @@ export class AccountSection {
             <p class="help">{{ t.notLinkedHelp }}</p>
           }
           <p class="help lang">{{ t.langPre }} <code>/lang ru</code> {{ t.langOr }} <code>/lang en</code>{{ t.langPost }}</p>
+          <p class="help lang">{{ t.unitPre }} <code>/unit ex</code> {{ t.langOr }} <code>/unit div</code>{{ t.unitPost }}</p>
           @if (link(); as l) {
             @if (expired()) {
               <p class="err">{{ t.expired }}</p>

@@ -14,13 +14,13 @@ export type FilterField =
 type FieldLabels = Record<FilterField, string>;
 const LABEL = dict<FieldLabels>({
   en: {
-    chg1h: '1h %', chg24h: '24h %', chg7d: '7d %', vol24hDiv: 'Vol 24h (Div)', hoursTraded24h: 'Hrs traded', stock: 'Stock',
-    stockChg24h: 'Stock 24h %', zValue: 'z', rsi14: 'RSI', confidence: 'Conf.', priceDiv: 'Div', priceEx: 'Ex', dropLevel: 'Drop lvl',
+    chg1h: '1h %', chg24h: '24h %', chg7d: '7d %', vol24hDiv: 'Vol 24h ({U})', hoursTraded24h: 'Hrs traded', stock: 'Stock',
+    stockChg24h: 'Stock 24h %', zValue: 'z', rsi14: 'RSI', confidence: 'Conf.', priceDiv: '{U}', priceEx: '{O}', dropLevel: 'Drop lvl',
     priorExpected: 'Expected %', priorMedian: 'Prior median %', priorAgree: 'Prior agree (0–1)', priorN: 'Prior n',
   },
   ru: {
-    chg1h: '1ч %', chg24h: '24ч %', chg7d: '7д %', vol24hDiv: 'Объём 24ч (Div)', hoursTraded24h: 'Часов торгов', stock: 'Запас',
-    stockChg24h: 'Запас 24ч %', zValue: 'z', rsi14: 'RSI', confidence: 'Увер.', priceDiv: 'Div', priceEx: 'Ex', dropLevel: 'Ур. дропа',
+    chg1h: '1ч %', chg24h: '24ч %', chg7d: '7д %', vol24hDiv: 'Объём 24ч ({U})', hoursTraded24h: 'Часов торгов', stock: 'Запас',
+    stockChg24h: 'Запас 24ч %', zValue: 'z', rsi14: 'RSI', confidence: 'Увер.', priceDiv: '{U}', priceEx: '{O}', dropLevel: 'Ур. дропа',
     priorExpected: 'Ожидаемое %', priorMedian: 'Медиана приора %', priorAgree: 'Согласие приора (0–1)', priorN: 'Приор n',
   },
 });

@@ -132,9 +132,9 @@ public sealed partial class Commands(IServiceProvider sp, TextWriter @out)
         var (preds, picks, holds) = await sp.GetRequiredService<Ledger.Ingest.Backtesting.BacktestRunner>().RunAsync(ct);
         @out.WriteLine($"backtest: {preds} predictions, {picks} picks, {holds} hold picks");
         await using var c = await sp.GetRequiredService<Db>().OpenAsync(ct);
-        foreach (var (kind, mode, f, t, stats) in await Dapper.SqlMapper.QueryAsync<(string, string, short, short, string)>(c,
-            "SELECT kind, mode, from_phase, to_phase, stats::text FROM backtest_summary WHERE from_phase = -1 OR (from_phase = 0 AND to_phase IN (1, 2, 3)) ORDER BY kind, mode, from_phase, to_phase"))
-            @out.WriteLine($"  {kind,-8} {mode,-7} {(f < 0 ? "all" : $"{f}->{t}"),-5} {stats}");
+        foreach (var (unit, kind, mode, f, t, stats) in await Dapper.SqlMapper.QueryAsync<(string, string, string, short, short, string)>(c,
+            "SELECT unit, kind, mode, from_phase, to_phase, stats::text FROM backtest_summary WHERE from_phase = -1 OR (from_phase = 0 AND to_phase IN (1, 2, 3)) ORDER BY unit, kind, mode, from_phase, to_phase"))
+            @out.WriteLine($"  {unit,-3} {kind,-8} {mode,-7} {(f < 0 ? "all" : $"{f}->{t}"),-5} {stats}");
         return 0;
     }
 

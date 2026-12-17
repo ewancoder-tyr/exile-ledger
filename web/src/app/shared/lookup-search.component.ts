@@ -6,6 +6,7 @@ import { ViewService } from '../core/view.service';
 import { searchTerms } from '../core/search';
 import { FORMAT_PIPES } from '../core/pipes';
 import { dict } from '../core/i18n';
+import { U } from '../core/unit';
 
 const T = dict({
   en: {
@@ -71,7 +72,7 @@ const VERDICT_CLS: Record<string, string> = { Buy: 'buy', SellNow: 'sell', SellL
             <span class="muted sub">{{ sub(h) }}</span>
             <span class="kind">{{ t.kind[h.kind] ?? h.kind }}</span>
             <span [class]="'v ' + cls(h.decision)">{{ h.label }}</span>
-            <span class="num muted">@if (h.priceDiv !== null) { {{ h.priceDiv | price }} Div }</span>
+            <span class="num muted">@if (h.priceDiv !== null) { {{ h.priceDiv | price }} {{ u }} }</span>
           </li>
         }
         <li role="option" class="all" [class.on]="cursor() === hits().length" (mousedown)="submit()" (mouseenter)="cursor.set(hits().length)">
@@ -104,6 +105,7 @@ const VERDICT_CLS: Record<string, string> = { Buy: 'buy', SellNow: 'sell', SellL
 })
 export class LookupSearchComponent {
   protected readonly t = T;
+  protected readonly u = U;
   private readonly api = inject(ApiService);
   private readonly router = inject(Router);
   private readonly view = inject(ViewService);

@@ -17,6 +17,7 @@ import { PoedbLinkComponent } from '../shared/poedb-link.component';
 import { PageHelpComponent } from '../help/page-help.component';
 import { TermDirective } from '../help/tip';
 import { dict, plural } from '../core/i18n';
+import { O, THIRD } from '../core/unit';
 
 const T = dict({
   en: {
@@ -26,7 +27,7 @@ const T = dict({
     toHold: 'During the league: Where to hold →',
     readQ: 'Which assets keep their value in the permanent league?',
     read1: 'Returns of holding an item for the chosen horizon, over every start day in the history. The windows overlap heavily, so',
-    read2: '(effective independent samples) is the real sample size and it is small: one permanent-league history is about two years. Divine itself is not a perfect store of value, so results are shown in Ex and Chaos too. Descriptive, not a forecast.',
+    read2: '(effective independent samples) is the real sample size and it is small: one permanent-league history is about two years. {U1} itself is not a perfect store of value, so results are shown in {O} and Chaos too. Descriptive, not a forecast.',
     horizon: 'Horizon',
     days: (h: number) => `${h}d`,
     segTip: 'permanent = since the first challenge league; all = including early access, when Standard was the fresh economy',
@@ -39,20 +40,20 @@ const T = dict({
     searchHead: (q: string, h: number) => `“${q}” over ${h}d:`,
     kept: (n: number) => `${n} kept or gained value`,
     lost: (n: number) => `${n} lost value`,
-    searchTail: '(median, in Div) — full list in “All items” below.',
+    searchTail: '(median, in {U}) — full list in “All items” below.',
     empty: 'No long-term holding data yet. It needs months of permanent-league history in the backfill.',
-    focusWhy: (vol: number) => `trading under ${vol} Div/day, or nEff under 2 for this horizon`,
+    focusWhy: (vol: number) => `trading under ${vol} {U}/day, or nEff under 2 for this horizon`,
     stores: 'Stores of value',
-    storesSub: (h: number) => `highest median Div return over ${h}d`,
+    storesSub: (h: number) => `highest median {U} return over ${h}d`,
     bleeders: 'Value bleeders',
-    bleedersSub: (h: number) => `lowest median Div return over ${h}d`,
+    bleedersSub: (h: number) => `lowest median {U} return over ${h}d`,
     eventsTitle: 'When a challenge league starts / ends',
     eventsSub: (league: string) => `effect on the item in ${league}`,
     noEvents: 'No league start/end events in the data yet.',
     rises: 'rises',
     falls: 'falls',
     item: 'Item',
-    medianDiv: 'Median (Div)',
+    medianDiv: 'Median ({U})',
     range: 'Range',
     agree: 'Agree',
     events: 'Events',
@@ -66,12 +67,12 @@ const T = dict({
     leagueEnd: 'end',
     chaosDiv: 'Chaos per Divine',
     median: 'Median',
-    medianNote: 'Median return in Divines over the chosen horizon, across every start day.',
+    medianNote: 'Median return in {Us} over the chosen horizon, across every start day.',
     p10Tip: 'bad case (10th percentile)',
     keptValue: 'Kept value',
-    keptTip: 'share of windows that kept value in Div',
-    inEx: 'in Ex',
-    exNote: 'Median return measured in Exalted Orbs: a check that Divine itself was not the one moving.',
+    keptTip: 'share of windows that kept value in {U}',
+    inEx: 'in {O}',
+    exNote: 'Median return measured in {O1} Orbs: a check that {U1} itself was not the one moving.',
     nEffTip: 'effective independent samples',
     kindStart: 'Challenge league starts',
     kindEnd: 'Challenge league ends',
@@ -86,7 +87,7 @@ const T = dict({
     toHold: 'Во время лиги: Где хранить →',
     readQ: 'Какие активы сохраняют стоимость в постоянной лиге?',
     read1: 'Доходность хранения предмета на выбранный горизонт по каждому дню старта в истории. Окна сильно перекрываются, поэтому',
-    read2: '(эффективное число независимых выборок) — настоящий размер выборки, и он маленький: история постоянной лиги — около двух лет. Сам Divine — не идеальное средство сбережения, поэтому результаты показаны и в Ex, и в Chaos. Это описание, а не прогноз.',
+    read2: '(эффективное число независимых выборок) — настоящий размер выборки, и он маленький: история постоянной лиги — около двух лет. Сам {U1} — не идеальное средство сбережения, поэтому результаты показаны и в {O}, и в Chaos. Это описание, а не прогноз.',
     horizon: 'Горизонт',
     days: (h) => `${h}д`,
     segTip: 'постоянная = с первой временной лиги; все = включая ранний доступ, когда Standard был свежей экономикой',
@@ -99,20 +100,20 @@ const T = dict({
     searchHead: (q, h) => `«${q}» за ${h}д:`,
     kept: (n) => `${n} сохранили или выросли в цене`,
     lost: (n) => `${n} подешевели`,
-    searchTail: '(медиана, в Div) — полный список в «Все предметы» ниже.',
+    searchTail: '(медиана, в {U}) — полный список в «Все предметы» ниже.',
     empty: 'Пока нет данных о долгосрочном хранении. Нужны месяцы истории постоянной лиги в загрузке истории.',
-    focusWhy: (vol) => `торги меньше ${vol} Div/день или nEff меньше 2 для этого горизонта`,
+    focusWhy: (vol) => `торги меньше ${vol} {U}/день или nEff меньше 2 для этого горизонта`,
     stores: 'Средства сбережения',
-    storesSub: (h) => `самая высокая медианная доходность в Div за ${h}д`,
+    storesSub: (h) => `самая высокая медианная доходность в {U} за ${h}д`,
     bleeders: 'Теряют стоимость',
-    bleedersSub: (h) => `самая низкая медианная доходность в Div за ${h}д`,
+    bleedersSub: (h) => `самая низкая медианная доходность в {U} за ${h}д`,
     eventsTitle: 'Когда временная лига начинается / заканчивается',
     eventsSub: (league) => `влияние на предмет в ${league}`,
     noEvents: 'В данных пока нет стартов/концов лиг.',
     rises: 'растут',
     falls: 'падают',
     item: 'Предмет',
-    medianDiv: 'Медиана (Div)',
+    medianDiv: 'Медиана ({U})',
     range: 'Диапазон',
     agree: 'Согласны',
     events: 'События',
@@ -126,12 +127,12 @@ const T = dict({
     leagueEnd: 'конец',
     chaosDiv: 'Chaos за Divine',
     median: 'Медиана',
-    medianNote: 'Медианная доходность в Divine за выбранный горизонт по каждому дню старта.',
+    medianNote: 'Медианная доходность в {U1} за выбранный горизонт по каждому дню старта.',
     p10Tip: 'плохой случай (10-й перцентиль)',
     keptValue: 'Сохранил',
-    keptTip: 'доля окон, в которых стоимость в Div сохранилась',
-    inEx: 'в Ex',
-    exNote: 'Медианная доходность в Exalted Orb: проверка, что двигался не сам Divine.',
+    keptTip: 'доля окон, в которых стоимость в {U} сохранилась',
+    inEx: 'в {O}',
+    exNote: 'Медианная доходность в {O1} Orb: проверка, что двигался не сам {U1}.',
     nEffTip: 'эффективное число независимых выборок',
     kindStart: 'Временная лига начинается',
     kindEnd: 'Временная лига заканчивается',
@@ -199,7 +200,7 @@ const ACC: Record<Col, Accessor<LtRow>> = {
     <app-load-state [res]="longterm" [empty]="(dto()?.items?.length ?? 0) === 0"
       [emptyText]="t.empty">
       <ng-template>
-        <app-focus-note [hidden]="focusHidden()" [why]="t.focusWhy(view.rules()?.minVolDiv ?? 0)" />
+        <app-focus-note [hidden]="focusHidden()" [why]="t.focusWhy(view.minVol())" />
         <div class="cols-2">
           <section class="panel" data-help="longterm.stores">
             <h2 class="up">{{ t.stores }} <span class="muted">{{ t.storesSub(horizon()) }}</span></h2>
@@ -255,7 +256,7 @@ const ACC: Record<Col, Accessor<LtRow>> = {
                   <tr>
                     <td class="name"><app-poedb-link class="end" [name]="x.r.name" /><a [routerLink]="['/item', x.r.itemId]" [queryParams]="{ league: dto()?.league?.id }">{{ x.r.name }}</a></td>
                     @if (vis().has('category')) { <td class="muted">{{ x.r.category }}</td> }
-                    @if (vis().has('lastDiv')) { <td class="num">{{ (x.r.pricedInEx ? x.r.lastEx : x.r.lastDiv) | price }}{{ x.r.pricedInEx ? ' Ex' : '' }}</td> }
+                    @if (vis().has('lastDiv')) { <td class="num">{{ (x.r.pricedInEx ? x.r.lastEx : x.r.lastDiv) | price }}{{ x.r.pricedInEx ? ' ' + other : '' }}</td> }
                     @if (vis().has('vol')) { <td class="num">{{ x.r.medVolDivPerDay | compact }}</td> }
                     @if (vis().has('medDiv')) { <td class="num" [class]="sign(x.h.medDiv)">{{ x.h.medDiv | pct }}</td> }
                     @if (vis().has('p10')) { <td class="num" [class]="sign(x.h.p10Div)">{{ x.h.p10Div | pct }}</td> }
@@ -321,6 +322,7 @@ export class LongTermPage {
   protected readonly view = inject(ViewService);
   protected readonly t = T;
   protected readonly sign = signClass;
+  protected readonly other = O;
 
   /** Hardcore follows the league picked in the context bar. */
   protected readonly hardcore = computed(() => this.view.ctx()?.league?.hardcore ?? this.leagues.league()?.hardcore ?? false);
@@ -356,9 +358,8 @@ export class LongTermPage {
   });
   /** Focus mode: markets under the shared liquidity line are hidden; Full shows all. */
   private readonly items = computed(() => {
-    const r = this.view.rules();
-    if (!this.view.focus() || !r) return this.matching();
-    return this.matching().filter((i) => (i.medVolDivPerDay ?? 0) >= r.minVolDiv);
+    if (!this.view.focus() || !this.view.rules()) return this.matching();
+    return this.matching().filter((i) => (i.medVolDivPerDay ?? 0) >= this.view.minVol());
   });
   private readonly allRows = computed<LtRow[]>(() => longTermRows(this.matching(), this.horizon()));
   /** Focus mode also drops rows with fewer than 2 effective samples for the horizon. */
@@ -419,26 +420,26 @@ function longTermRows(items: readonly LongTermRowDto[], hz: number): LtRow[] {
 const LT_COLS: readonly (ColDef & { key: Col; num?: boolean; term?: string })[] = dict<readonly (ColDef & { key: Col; num?: boolean; term?: string })[]>({
   en: [
     { key: 'name', label: 'Item' }, { key: 'category', label: 'Category', noise: true },
-    { key: 'lastDiv', term: 'lastPrice', label: 'Last price', num: true, tip: 'Div (Ex for items priced in Ex)' },
-    { key: 'vol', term: 'vol24h', label: 'Vol/day (Div)', num: true, tip: 'Median daily traded value' },
-    { key: 'medDiv', term: 'median', label: 'Median (Div)', num: true }, { key: 'p10', term: 'p10', label: 'p10 bad', num: true }, { key: 'p90', term: 'p90', label: 'p90 good', num: true },
-    { key: 'hitDiv', term: 'hit', label: 'Kept (Div)', num: true, tip: 'Share of windows that kept value in Div' },
-    { key: 'medEx', term: 'ex', label: 'Median (Ex)', num: true, noise: true }, { key: 'hitEx', term: 'hit', label: 'Kept (Ex)', num: true, noise: true },
-    { key: 'medChaos', term: 'chaos', label: 'Median (Chaos)', num: true, noise: true },
+    { key: 'lastDiv', term: 'lastPrice', label: 'Last price', num: true, tip: '{U} ({O} for items priced in {O})' },
+    { key: 'vol', term: 'vol24h', label: 'Vol/day ({U})', num: true, tip: 'Median daily traded value' },
+    { key: 'medDiv', term: 'median', label: 'Median ({U})', num: true }, { key: 'p10', term: 'p10', label: 'p10 bad', num: true }, { key: 'p90', term: 'p90', label: 'p90 good', num: true },
+    { key: 'hitDiv', term: 'hit', label: 'Kept ({U})', num: true, tip: 'Share of windows that kept value in {U}' },
+    { key: 'medEx', term: 'ex', label: 'Median ({O})', num: true, noise: true }, { key: 'hitEx', term: 'hit', label: 'Kept ({O})', num: true, noise: true },
+    { key: 'medChaos', term: THIRD, label: 'Median ({T})', num: true, noise: true },
     { key: 'windows', term: 'windows', label: 'Windows', num: true, noise: true }, { key: 'nEff', term: 'nEff', label: 'nEff', num: true, tip: 'Effective independent samples' },
-    { key: 'cagrDiv', term: 'cagr', label: 'CAGR Div', num: true, noise: true }, { key: 'cagrEx', term: 'cagr', label: 'CAGR Ex', num: true, noise: true },
+    { key: 'cagrDiv', term: 'cagr', label: 'CAGR {U}', num: true, noise: true }, { key: 'cagrEx', term: 'cagr', label: 'CAGR {O}', num: true, noise: true },
     { key: 'annVol', term: 'annVol', label: 'Ann. vol', num: true, noise: true }, { key: 'maxDd', term: 'maxDrawdown', label: 'Max DD', num: true, noise: true },
   ],
   ru: [
     { key: 'name', label: 'Предмет' }, { key: 'category', label: 'Категория', noise: true },
-    { key: 'lastDiv', term: 'lastPrice', label: 'Последняя цена', num: true, tip: 'Div (Ex для предметов с ценой в Ex)' },
-    { key: 'vol', term: 'vol24h', label: 'Объём/день (Div)', num: true, tip: 'Медианный дневной объём торгов' },
-    { key: 'medDiv', term: 'median', label: 'Медиана (Div)', num: true }, { key: 'p10', term: 'p10', label: 'p10 плохо', num: true }, { key: 'p90', term: 'p90', label: 'p90 хорошо', num: true },
-    { key: 'hitDiv', term: 'hit', label: 'Сохранил (Div)', num: true, tip: 'Доля окон, в которых стоимость в Div сохранилась' },
-    { key: 'medEx', term: 'ex', label: 'Медиана (Ex)', num: true, noise: true }, { key: 'hitEx', term: 'hit', label: 'Сохранил (Ex)', num: true, noise: true },
-    { key: 'medChaos', term: 'chaos', label: 'Медиана (Chaos)', num: true, noise: true },
+    { key: 'lastDiv', term: 'lastPrice', label: 'Последняя цена', num: true, tip: '{U} ({O} для предметов с ценой в {O})' },
+    { key: 'vol', term: 'vol24h', label: 'Объём/день ({U})', num: true, tip: 'Медианный дневной объём торгов' },
+    { key: 'medDiv', term: 'median', label: 'Медиана ({U})', num: true }, { key: 'p10', term: 'p10', label: 'p10 плохо', num: true }, { key: 'p90', term: 'p90', label: 'p90 хорошо', num: true },
+    { key: 'hitDiv', term: 'hit', label: 'Сохранил ({U})', num: true, tip: 'Доля окон, в которых стоимость в {U} сохранилась' },
+    { key: 'medEx', term: 'ex', label: 'Медиана ({O})', num: true, noise: true }, { key: 'hitEx', term: 'hit', label: 'Сохранил ({O})', num: true, noise: true },
+    { key: 'medChaos', term: THIRD, label: 'Медиана ({T})', num: true, noise: true },
     { key: 'windows', term: 'windows', label: 'Окна', num: true, noise: true }, { key: 'nEff', term: 'nEff', label: 'nEff', num: true, tip: 'Эффективное число независимых выборок' },
-    { key: 'cagrDiv', term: 'cagr', label: 'CAGR Div', num: true, noise: true }, { key: 'cagrEx', term: 'cagr', label: 'CAGR Ex', num: true, noise: true },
+    { key: 'cagrDiv', term: 'cagr', label: 'CAGR {U}', num: true, noise: true }, { key: 'cagrEx', term: 'cagr', label: 'CAGR {O}', num: true, noise: true },
     { key: 'annVol', term: 'annVol', label: 'Год. волат.', num: true, noise: true }, { key: 'maxDd', term: 'maxDrawdown', label: 'Макс. просадка', num: true, noise: true },
   ],
 });

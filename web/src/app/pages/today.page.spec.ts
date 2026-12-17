@@ -16,7 +16,7 @@ function dto(over: Partial<TodayDto> = {}): TodayDto {
       dataLeagueId: 830, fromPhase: 0, toPhase: 2, spanLabel: 'day 0–3 → day 7–14', customSpan: false,
       thresholds: { minSellEx: 10, minLeagues: 3, minAgree: 0.6, holdMove: 0.15, fallMove: 0.15, minVolDiv: 20 },
       defaults: { minSellEx: 10, minLeagues: 3, minAgree: 0.6, holdMove: 0.15, fallMove: 0.15, minVolDiv: 20 },
-      phases: [], leaguePicked: false,
+      phases: [], leaguePicked: false, unit: 'div', unitPerDiv: 1,
     },
     basis: 'Past leagues, day 0–3 → day 7–14', basisLeagues: ['Dawn of the Hunt', 'Rise of the Abyssal'],
     wealthDiv: 0, wealthEx: 0, holdingsCount: 0, holdingsUpdated: null, currency: [], actions: [],

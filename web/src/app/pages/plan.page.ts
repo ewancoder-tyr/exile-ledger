@@ -17,26 +17,27 @@ import { PoedbLinkComponent } from '../shared/poedb-link.component';
 import { PageHelpComponent } from '../help/page-help.component';
 import { TermDirective } from '../help/tip';
 import { dict, plural } from '../core/i18n';
+import { O, U } from '../core/unit';
 
 export interface PlanRow { item: LifecycleRowDto; move: PhaseMoveDto; level: PhaseLevelDto | null; primary: number }
 
 /** Columns of the move tables. Expected is the headline (the same number every page shows); the rest is detail. */
 export const PLAN_COLS: readonly ColDef[] = dict<readonly ColDef[]>({
   en: [
-    { key: 'expected', label: 'Expected', tip: 'Median move against holding Divines, pulled towards 0 for few or disagreeing leagues, after the round-trip cost: the same number Decide, Today and Where to hold show' },
+    { key: 'expected', label: 'Expected', tip: 'Median move against holding {Us}, pulled towards 0 for few or disagreeing leagues, after the round-trip cost: the same number Decide, Today and Where to hold show' },
     { key: 'conf', label: 'Confidence', tip: 'high: 4+ leagues, 80%+ agree · medium: 3+ leagues, 60%+ agree · low: less' },
-    { key: 'median', label: 'Median', noise: true, tip: 'Raw median return in Div (Ex for items priced in Ex), before costs' },
-    { key: 'ex', label: 'in Ex', noise: true, tip: 'The same median move, measured in Exalted Orbs' },
-    { key: 'range', label: 'Range', noise: true, tip: 'Worst..best league, in Div' },
+    { key: 'median', label: 'Median', noise: true, tip: 'Raw median return in {U} ({O} for items priced in {O}), before costs' },
+    { key: 'ex', label: 'in {O}', noise: true, tip: 'The same median move, measured in {O1} Orbs' },
+    { key: 'range', label: 'Range', noise: true, tip: 'Worst..best league, in {U}' },
     { key: 'agree', label: 'Agree', noise: true, tip: 'Leagues agreeing with the median\'s direction' },
     { key: 'then', label: 'Price then', noise: true, tip: 'Median price in the span\'s first phase' },
   ],
   ru: [
-    { key: 'expected', label: 'Ожидаемое', tip: 'Медианное движение против хранения Divine, притянутое к 0 при малом числе лиг или их несогласии, после стоимости перехода туда и обратно: то же число, что показывают «Решить», «Сегодня» и «Где хранить»' },
+    { key: 'expected', label: 'Ожидаемое', tip: 'Медианное движение против хранения {U1}, притянутое к 0 при малом числе лиг или их несогласии, после стоимости перехода туда и обратно: то же число, что показывают «Решить», «Сегодня» и «Где хранить»' },
     { key: 'conf', label: 'Уверенность', tip: 'высокая: 4+ лиги, согласны 80%+ · средняя: 3+ лиги, согласны 60%+ · низкая: меньше' },
-    { key: 'median', label: 'Медиана', noise: true, tip: 'Сырая медианная доходность в Div (в Ex для предметов с ценой в Ex), до издержек' },
-    { key: 'ex', label: 'в Ex', noise: true, tip: 'То же медианное движение, измеренное в Exalted Orb' },
-    { key: 'range', label: 'Диапазон', noise: true, tip: 'Худшая..лучшая лига, в Div' },
+    { key: 'median', label: 'Медиана', noise: true, tip: 'Сырая медианная доходность в {U} (в {O} для предметов с ценой в {O}), до издержек' },
+    { key: 'ex', label: 'в {O}', noise: true, tip: 'То же медианное движение, измеренное в {O1} Orb' },
+    { key: 'range', label: 'Диапазон', noise: true, tip: 'Худшая..лучшая лига, в {U}' },
     { key: 'agree', label: 'Согласны', noise: true, tip: 'Лиги, согласные с направлением медианы' },
     { key: 'then', label: 'Цена тогда', noise: true, tip: 'Медианная цена в первой фазе периода' },
   ],
@@ -53,8 +54,8 @@ const T = dict({
     checkedRange: (r: string) => `Checked on past leagues for this span: 80% of outcomes landed ${r} of the predicted price, so read a median as direction and rough size, not a target.`,
     unvalidated: 'Unvalidated for this span.',
     movesPre: 'Moves are median returns',
-    movesEm: 'in Divine Orbs',
-    movesPost: 'from one league-age phase to a later one (Ex shown alongside).',
+    movesEm: 'in {U1} Orbs',
+    movesPost: 'from one league-age phase to a later one ({O} shown alongside).',
     exRow: 'Exalted Orb row:',
     exRowText: 'if Ex loses value in Div between your phases, that is the "convert spare Ex to Div" signal: hold Divines, not Exalts, over that stretch.',
     expected: 'Expected',
@@ -73,11 +74,11 @@ const T = dict({
     noHistory: (n: number) => `${n} matching item(s) with no history for this phase pair`,
     empty: 'No past-league lifecycle data yet. It appears once finished challenge leagues are in the backfill.',
     holdUntil: '"Hold until" must be a later phase than "I am at".',
-    measured: 'Measured against holding Divines (Divine = 0%). Expected is after the round-trip cost; Median and Range are before it. \'Buy / hold\' means it historically beat holding Divines over this span — not that you should convert all your Divines; see',
+    measured: 'Measured against holding {Us} ({U1} = 0%). Expected is after the round-trip cost; Median and Range are before it. \'Buy / hold\' means it historically beat holding {Us} over this span — not that you should convert all your {Us}; see',
     whereToHold: 'Where to hold',
     refTitle: 'Reference: the three currencies over this span',
-    refSub: 'same measure; Divine = 0%',
-    focusWhy: (leagues: number, vol: number) => `fewer than ${leagues} past leagues or trading under ${vol} Div/day`,
+    refSub: 'same measure; {U1} = 0%',
+    focusWhy: (leagues: number, vol: number) => `fewer than ${leagues} past leagues or trading under ${vol} {U}/day`,
     buyTitle: 'Buy / hold now — historically rose by then',
     buySub: '· best Expected first',
     sellTitle: 'Sell now — historically fell by then',
@@ -92,16 +93,16 @@ const T = dict({
     cellTip: (name: string, phase: string, med: string, lo: string, hi: string, n: number) => `${name} · ${phase}: median ${med}, range ${lo}–${hi}, n=${n}`,
     noData: 'no data',
     item: 'Item',
-    medianTip: 'Raw median return in Div (Ex for items priced in Ex), before costs',
+    medianTip: 'Raw median return in {U} ({O} for items priced in {O}), before costs',
     exNote: 'The same median move, measured in Exalted Orbs.',
-    rangeTip: 'Worst..best league, in Div',
+    rangeTip: 'Worst..best league, in {U}',
     thenTip: "Median price in the span's first phase",
     excluded: (n: number) => `${n} league(s) left out for suspect data`,
-    rangeDivOnly: 'the API gives the worst..best range in Div only',
+    rangeDivOnly: 'the API gives the worst..best range in {U} only',
     agreeTip: (share: string) => `share of leagues agreeing with the median sign: ${share}`,
     leagues: 'leagues',
     nothing: 'nothing for this phase pair and filter',
-    medianBandTip: 'Median return in Div (Ex for items priced in Ex)',
+    medianBandTip: 'Median return in {U} ({O} for items priced in {O})',
     conf: { high: 'high', medium: 'medium', low: 'low' } as Record<string, string>,
   },
   ru: {
@@ -114,8 +115,8 @@ const T = dict({
     checkedRange: (r) => `Проверено на прошлых лигах для этого периода: 80% исходов попали в ${r} от предсказанной цены, так что читайте медиану как направление и примерный размер, а не как цель.`,
     unvalidated: 'Для этого периода не проверено.',
     movesPre: 'Движения — это медианная доходность',
-    movesEm: 'в Divine Orb',
-    movesPost: 'от одной фазы лиги к более поздней (Ex рядом).',
+    movesEm: 'в {U1} Orb',
+    movesPost: 'от одной фазы лиги к более поздней ({O} рядом).',
     exRow: 'Строка Exalted Orb:',
     exRowText: 'если Ex дешевеет в Div между вашими фазами, это сигнал «обменять лишние Ex на Div»: на этом отрезке держите Divine, а не Exalted.',
     expected: 'Ожидаемое',
@@ -134,11 +135,11 @@ const T = dict({
     noHistory: (n) => `${n} ${plural(n, 'подходящий предмет', 'подходящих предмета', 'подходящих предметов')} без истории для этой пары фаз`,
     empty: 'Пока нет данных о жизненном цикле в прошлых лигах. Они появятся, когда завершённые временные лиги попадут в загрузку истории.',
     holdUntil: '«Держать до» должно быть более поздней фазой, чем «Я сейчас на».',
-    measured: 'Измерено против хранения Divine (Divine = 0%). Ожидаемое — после стоимости перехода туда и обратно; медиана и диапазон — до неё. «Купить / держать» значит, что исторически это было лучше хранения Divine за этот период, — а не что нужно обменять все ваши Divine; см.',
+    measured: 'Измерено против хранения {U1} ({U1} = 0%). Ожидаемое — после стоимости перехода туда и обратно; медиана и диапазон — до неё. «Купить / держать» значит, что исторически это было лучше хранения {U1} за этот период, — а не что нужно обменять все ваши {U1}; см.',
     whereToHold: 'Где хранить',
     refTitle: 'Ориентир: три валюты за этот период',
-    refSub: 'та же мера; Divine = 0%',
-    focusWhy: (leagues, vol) => `меньше ${leagues} ${plural(leagues, 'прошлой лиги', 'прошлых лиг', 'прошлых лиг')} или торги меньше ${vol} Div/день`,
+    refSub: 'та же мера; {U1} = 0%',
+    focusWhy: (leagues, vol) => `меньше ${leagues} ${plural(leagues, 'прошлой лиги', 'прошлых лиг', 'прошлых лиг')} или торги меньше ${vol} {U}/день`,
     buyTitle: 'Купить / держать сейчас — исторически росло к тому времени',
     buySub: '· сначала лучшее Ожидаемое',
     sellTitle: 'Продать сейчас — исторически падало к тому времени',
@@ -153,16 +154,16 @@ const T = dict({
     cellTip: (name, phase, med, lo, hi, n) => `${name} · ${phase}: медиана ${med}, диапазон ${lo}–${hi}, n=${n}`,
     noData: 'нет данных',
     item: 'Предмет',
-    medianTip: 'Сырая медианная доходность в Div (в Ex для предметов с ценой в Ex), до издержек',
+    medianTip: 'Сырая медианная доходность в {U} (в {O} для предметов с ценой в {O}), до издержек',
     exNote: 'То же медианное движение, измеренное в Exalted Orb.',
-    rangeTip: 'Худшая..лучшая лига, в Div',
+    rangeTip: 'Худшая..лучшая лига, в {U}',
     thenTip: 'Медианная цена в первой фазе периода',
     excluded: (n) => `${n} ${plural(n, 'лига исключена', 'лиги исключены', 'лиг исключены')} из-за подозрительных данных`,
-    rangeDivOnly: 'API даёт диапазон худшая..лучшая только в Div',
+    rangeDivOnly: 'API даёт диапазон худшая..лучшая только в {U}',
     agreeTip: (share) => `доля лиг, согласных со знаком медианы: ${share}`,
     leagues: 'лиг',
     nothing: 'ничего для этой пары фаз и фильтра',
-    medianBandTip: 'Медианная доходность в Div (в Ex для предметов с ценой в Ex)',
+    medianBandTip: 'Медианная доходность в {U} (в {O} для предметов с ценой в {O})',
     conf: { high: 'высокая', medium: 'средняя', low: 'низкая' },
   },
 });
@@ -247,7 +248,7 @@ const T = dict({
             <ng-container *ngTemplateOutlet="moves; context: { $implicit: reference(), ref: true }" />
           </section>
         }
-        <app-focus-note [hidden]="focusHidden()" [why]="t.focusWhy(view.rules()?.minLeagues ?? 3, view.rules()?.minVolDiv ?? 0)" />
+        <app-focus-note [hidden]="focusHidden()" [why]="t.focusWhy(view.rules()?.minLeagues ?? 3, view.minVol())" />
         <div class="cols-2">
           <section class="panel" data-help="plan.buy">
             <h2 class="up">{{ t.buyTitle }} <span class="muted">{{ t.buySub }}</span></h2>
@@ -314,7 +315,7 @@ const T = dict({
                   @if (r.move.excluded > 0) { <span class="badge warn" appTerm="excluded" [title]="t.excluded(r.move.excluded)">!</span> }</td>
                 @if (vis().has('expected')) { <td class="num exp" [class]="'num exp ' + sign(r.move.expected)"><strong>{{ r.move.expected | pct: 0 }}</strong></td> }
                 @if (vis().has('conf')) { <td class="muted">{{ t.conf[r.move.confidence] ?? r.move.confidence }}</td> }
-                @if (vis().has('median')) { <td class="num" [class]="sign(r.primary)">{{ r.primary | pct: 0 }}{{ r.item.pricedInEx && !ref ? ' (Ex)' : '' }}</td> }
+                @if (vis().has('median')) { <td class="num" [class]="sign(r.primary)">{{ r.primary | pct: 0 }}{{ r.item.pricedInEx && !ref ? ' (' + o + ')' : '' }}</td> }
                 @if (vis().has('ex')) { <td class="num" [class]="sign(r.move.medianEx)">{{ r.move.medianEx | pct: 0 }}</td> }
                 @if (vis().has('range')) {
                   @if (r.item.pricedInEx && !ref) {
@@ -324,7 +325,7 @@ const T = dict({
                   }
                 }
                 @if (vis().has('agree')) { <td class="num" [title]="t.agreeTip(r.move.agree | share)">{{ r.move.agree | agree: r.move.n }} {{ t.leagues }}</td> }
-                @if (vis().has('then')) { <td class="num">{{ (r.item.pricedInEx ? r.level?.medianEx : r.level?.medianDiv) | price }} {{ r.item.pricedInEx ? 'Ex' : 'Div' }}</td> }
+                @if (vis().has('then')) { <td class="num">{{ (r.item.pricedInEx ? r.level?.medianEx : r.level?.medianDiv) | price }} {{ r.item.pricedInEx ? o : u }}</td> }
               </tr>
             } @empty {
               <tr><td [attr.colspan]="vis().size + 1" class="muted">{{ t.nothing }}</td></tr>
@@ -340,6 +341,8 @@ export class PlanPage {
   protected readonly leagues = inject(LeagueService);
   protected readonly view = inject(ViewService);
   protected readonly t = T;
+  protected readonly u = U;
+  protected readonly o = O;
   protected readonly cols = PLAN_COLS;
   protected readonly vis = inject(ColumnsService).visible('plan', PLAN_COLS);
   protected readonly sign = signClass;
@@ -379,7 +382,7 @@ export class PlanPage {
   private readonly filtered = computed(() => {
     const r = this.view.rules();
     if (!this.view.focus() || !r) return this.matching();
-    return this.matching().filter((i) => (i.typicalVolDivPerDay ?? 0) >= r.minVolDiv);
+    return this.matching().filter((i) => (i.typicalVolDivPerDay ?? 0) >= this.view.minVol());
   });
 
   /** Divine, Exalted and Chaos, measured in Div (Divine = 0%), pinned above the lists whatever the filters. */

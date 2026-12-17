@@ -13,6 +13,7 @@ function viewStub() {
     mode, focus: computed(() => mode() === 'focus'), setMode: (m: 'full' | 'focus') => mode.set(m), key: signal('k'), q: signal({}),
     league: signal(null), ctx: signal(null), customSpan: signal(false), helpOn: signal(true), from: signal(null), to: signal(null),
     rules: signal({ minSellEx: 10, minLeagues: 3, minAgree: 0.6, holdMove: 0.15, fallMove: 0.15, minVolDiv: 20 }),
+    minVol: signal(20), perDiv: signal(1),
   };
 }
 

@@ -5,6 +5,8 @@ import { LeagueService } from '../core/league.service';
 import { RULES, RuleKey, ViewService, ruleText } from '../core/view.service';
 import { TermDirective } from '../help/tip';
 import { dict } from '../core/i18n';
+import { UNIT, UNIT_PICKED, type UnitCode, markUnitSent, parseUnit, setUnit, unitSent } from '../core/unit';
+import { ApiService } from '../api/api.service';
 
 const T = dict({
   en: {
@@ -25,8 +27,14 @@ const T = dict({
     backSpan: 'Back to now → your horizon',
     rules: 'Rules',
     rulesTip: 'The thresholds every verdict, list and Focus filter uses: one set for the whole site',
-    rulesSummary: (sell: number, lg: number, agree: string, move: string, vol: number) => `sell ${sell} Ex · ${lg} lg · ${agree} agree · ±${move} · ${vol} Div/d`,
+    rulesSummary: (sell: number, lg: number, agree: string, move: string, vol: number) => `sell ${sell} Ex · ${lg} lg · ${agree} agree · ±${move} · ${vol} {U}/d`,
     modeTip: 'Full: every column and every row. Focus: only the columns you picked per table, and rows below the rules (too few leagues, too thin a market) hidden.',
+    unit: 'Count in',
+    unitTip: 'What every price, move and verdict is measured in. Ex: for the campaign, when you do not own a Divine yet. Chaos: to see everything against the Chaos Orb, which many trades go through. Switching reloads the page.',
+    exWarn: 'Ex usually loses value',
+    exWarnTip: 'Everything is compared with keeping Exalts, and Exalts usually lose value as a league ages, so more items read "keep" or "buy" than in Div. Switch to Div once you own a few Divines.',
+    chaosWarn: 'Chaos swings a lot',
+    chaosWarnTip: 'Everything is compared with keeping Chaos Orbs. Their price moves much more than the Divine\'s from day to day (often 20–40% in a day early in a league), so verdicts here change more often than in Div or Ex.',
     dataShown: 'Data shown',
     full: 'Full data',
     focus: 'Focus',
@@ -60,8 +68,14 @@ const T = dict({
     backSpan: 'Вернуть: сейчас → ваш горизонт',
     rules: 'Правила',
     rulesTip: 'Пороги, которые используют все вердикты, списки и фильтр «Фокус»: один набор на весь сайт',
-    rulesSummary: (sell, lg, agree, move, vol) => `продажа ${sell} Ex · ${lg} лиг · ${agree} согласны · ±${move} · ${vol} Div/д`,
+    rulesSummary: (sell, lg, agree, move, vol) => `продажа ${sell} Ex · ${lg} лиг · ${agree} согласны · ±${move} · ${vol} {U}/д`,
     modeTip: '«Все данные»: все столбцы и все строки. «Фокус»: только выбранные вами столбцы каждой таблицы, а строки ниже правил (мало лиг, слишком тонкий рынок) скрыты.',
+    unit: 'Считать в',
+    unitTip: 'В чём измеряются все цены, движения и вердикты. Ex — для кампании, пока у вас нет ни одного Divine. Chaos — чтобы видеть всё относительно Chaos Orb, через который идёт много сделок. При переключении страница перезагрузится.',
+    exWarn: 'Ex обычно дешевеет',
+    exWarnTip: 'Всё сравнивается с хранением Exalted, а Exalted по ходу лиги обычно дешевеет, поэтому «держать» и «купить» встречаются чаще, чем в Div. Переключитесь на Div, когда появится несколько Divine.',
+    chaosWarn: 'Chaos сильно скачет',
+    chaosWarnTip: 'Всё сравнивается с хранением Chaos Orb. Его цена день ото дня меняется гораздо сильнее, чем у Divine (в начале лиги часто на 20–40% за день), поэтому вердикты здесь меняются чаще, чем в Div или Ex.',
     dataShown: 'Показ данных',
     full: 'Все данные',
     focus: 'Фокус',
@@ -97,6 +111,7 @@ const T = dict({
     select { font-size: .75rem; padding: 1px 4px; max-width: 230px; }
     .span-lbl { font-family: var(--mono); color: var(--heading); }
     .pin { color: var(--accent); }
+    .warn { color: var(--warn); }
     .x { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 0 2px; font-size: .8125rem; }
     .x:hover { color: var(--accent); }
     .rules-btn { font: .75rem var(--mono); padding: 2px 9px; }
@@ -151,11 +166,22 @@ const T = dict({
         <span class="k">{{ t.rules }}</span>
         <button type="button" class="rules-btn" [class.changed]="view.changedRules().length > 0" (click)="rulesOpen.set(!rulesOpen())"
           [attr.aria-expanded]="rulesOpen()" [title]="t.rulesTip">
-          @if (view.rules(); as r) { {{ t.rulesSummary(r.minSellEx, r.minLeagues, pct(r.minAgree), pct(r.holdMove), r.minVolDiv) }} }
+          @if (view.rules(); as r) { {{ t.rulesSummary(r.minSellEx, r.minLeagues, pct(r.minAgree), pct(r.holdMove), view.minVol()) }} }
           @else { … } ▾</button>
       </span>
 
       <span class="spacer"></span>
+
+      <span class="grp" [title]="t.unitTip" data-help="context.unit">
+        <span class="k" appTerm="unit">{{ t.unit }}</span>
+        <span class="seg" role="group" [attr.aria-label]="t.unit">
+          <button type="button" [class.on]="unit === 'div'" [attr.aria-pressed]="unit === 'div'" (click)="pickUnit('div')">Div</button>
+          <button type="button" [class.on]="unit === 'ex'" [attr.aria-pressed]="unit === 'ex'" (click)="pickUnit('ex')">Ex</button>
+          <button type="button" [class.on]="unit === 'chaos'" [attr.aria-pressed]="unit === 'chaos'" (click)="pickUnit('chaos')">Chaos</button>
+        </span>
+        @if (unit === 'ex') { <span class="warn" [title]="t.exWarnTip">{{ t.exWarn }}</span> }
+        @if (unit === 'chaos') { <span class="warn" [title]="t.chaosWarnTip">{{ t.chaosWarn }}</span> }
+      </span>
 
       <span class="grp" [title]="t.modeTip">
         <span class="seg" role="group" [attr.aria-label]="t.dataShown">
@@ -207,12 +233,30 @@ export class ContextBarComponent {
   protected readonly rulesOpen = signal(false);
   protected readonly draft = signal<Partial<Record<RuleKey, number>>>({});
   protected readonly busy = signal(false);
-  protected readonly text = ruleText;
+  protected text(key: RuleKey, v: number): string { return ruleText(key, v, this.view.perDiv()); }
+  protected readonly unit = UNIT;
+  private readonly api = inject(ApiService);
   private readonly phases = computed(() => this.view.ctx()?.phases ?? []);
 
   constructor() {
     // A slider keeps its dragged value until the new rules come back.
     effect(() => { this.view.ctx(); this.draft.set({}); });
+    // A browser that never picked a unit follows the account; a pick is told to the account once, for Telegram and push.
+    effect(() => {
+      const me = this.auth.me();
+      if (!me?.signedIn || !me.unit) return;
+      if (!UNIT_PICKED) { if (me.unit !== UNIT) setUnit(parseUnit(me.unit) ?? 'div'); }
+      else if (unitSent() !== UNIT) void this.sendUnit(UNIT);
+    });
+  }
+
+  private sendUnit(u: UnitCode): Promise<void> {
+    return this.api.setUnit(u).then(() => markUnitSent(u), () => undefined);
+  }
+  protected async pickUnit(u: UnitCode): Promise<void> {
+    if (u === UNIT) return;
+    if (this.auth.signedIn()) await this.sendUnit(u);
+    setUnit(u);
   }
 
   protected phase(i: number): string { return this.phases().find((p) => p.index === i)?.label ?? ''; }

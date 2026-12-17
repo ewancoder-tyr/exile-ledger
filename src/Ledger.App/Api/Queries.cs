@@ -7,7 +7,7 @@ using Ledger.Data;
 namespace Ledger.App.Api;
 
 /// <summary>Read-only queries over the precomputed tables. No heavy aggregation over market_hour.</summary>
-public sealed class Queries(Db db, MarketRepository markets, RawHourRepository rawHours, Ingest.Cx.CxOptions cx, TimeProvider time, CaveatRepository caveatRepo)
+public sealed partial class Queries(Db db, MarketRepository markets, RawHourRepository rawHours, Ingest.Cx.CxOptions cx, TimeProvider time, CaveatRepository caveatRepo)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -58,13 +58,23 @@ public sealed class Queries(Db db, MarketRepository markets, RawHourRepository r
         public DateTime Hour { get; init; }
         public string Stat { get; init; } = "{}";
         public double[] SparkDiv { get; init; } = [];
+        public string? SignalsEx { get; init; }
+        public string? SignalsChaos { get; init; }
     }
 
     private sealed record StatJson(
         long Hour, double PriceDiv, double PriceEx, double? Chg1h, double? Chg24h, double? Chg7d, long Vol24hItem, double Vol24hEx,
         int HoursTraded24h, long Stock, double? StockChg24h, double? ZValue, double? Rsi14, double? Ma24hDiv, double? Ma7dDiv, double Confidence);
 
+    private sealed record ExSignals(double? Z, double? Rsi);
+
     public Task<double?> LatestIndexPublicAsync(int leagueId, string name, CancellationToken ct) => LatestIndexAsync(leagueId, name, null, ct);
+
+    /// <summary>The anchors' rates of the league at (or before) <paramref name="at"/>.</summary>
+    private async Task<Rates> RatesAsync(int leagueId, DateTime? at, CancellationToken ct) =>
+        new(await LatestIndexAsync(leagueId, "div_ex", at, ct), await LatestIndexAsync(leagueId, "chaos_div", at, ct));
+
+    private const string LatestCols = "l.item_id, i.path, i.name, i.category, i.mapped, l.hour, l.stat::text AS stat, l.spark_div, l.signals_ex::text AS signals_ex, l.signals_chaos::text AS signals_chaos";
 
     private async Task<double?> LatestIndexAsync(int leagueId, string name, DateTime? at, CancellationToken ct)
     {
@@ -81,24 +91,82 @@ public sealed class Queries(Db db, MarketRepository markets, RawHourRepository r
         var league = await LeagueAsync(leagueId, ct);
         var asOf = await AsOfAsync(leagueId, ct);
         if (league is null || asOf is null) return [];
-        var divEx = await LatestIndexAsync(leagueId, "div_ex", null, ct) ?? double.NaN;
+        var rates = await RatesAsync(leagueId, null, ct);
         await using var c = await db.OpenAsync(ct);
-        var rows = await c.QueryAsync<LatestRow>(new CommandDefinition("""
-            SELECT l.item_id, i.path, i.name, i.category, i.mapped, l.hour, l.stat::text AS stat, l.spark_div
+        var rows = await c.QueryAsync<LatestRow>(new CommandDefinition($"""
+            SELECT {LatestCols}
             FROM item_latest l JOIN item i ON i.id = l.item_id
             WHERE l.league_id = @leagueId AND l.hour >= @minHour
             """, new { leagueId, minHour = DateTimeOffset.FromUnixTimeSeconds(asOf.Value - maxAgeHours * 3600L).UtcDateTime }, cancellationToken: ct));
-        return rows.Select(r => ToRow(r, divEx)).ToList();
+        var list = rows.ToList();
+        var divine = list.FirstOrDefault(r => r.Path == Anchors.Divine.Value);
+        var chaos = list.FirstOrDefault(r => r.Path == Anchors.Chaos.Value);
+        return list.Select(r => ToRow(r, rates, divine, chaos)).ToList();
     }
 
-    private static ItemRowDto ToRow(LatestRow r, double divEx)
+    /// <param name="divine">The Divine's own latest row: its changes and spark are in Exalted, so they carry the others over to
+    /// the Exalt view. RSI and z cannot be carried over: the derive job measures them in Exalted separately.</param>
+    /// <param name="chaos">The Chaos Orb's own latest row (changes and spark in Divines), for the Chaos view.</param>
+    private static ItemRowDto ToRow(LatestRow r, Rates rates, LatestRow? divine, LatestRow? chaos)
     {
         var s = JsonSerializer.Deserialize<StatJson>(r.Stat, Json)!;
         var path = new ItemPath(r.Path);
+        var divEx = rates.ExPerDiv ?? double.NaN;
+        if (Unit.IsChaos && rates.ChaosPerDiv is { } chaosDiv && chaosDiv > 0 && double.IsFinite(divEx) && divEx > 0 && chaos is not null)
+            return ToChaosRow(r, s, path, divEx, chaosDiv, divine, chaos);
+        if (Unit.IsEx && double.IsFinite(divEx) && divEx > 0)
+        {
+            var isDivine = r.Path == Anchors.Divine.Value;
+            var isExalted = r.Path == Anchors.Exalted.Value;
+            // The Divine is already measured in Ex; the Exalted Orb itself, constant in Ex, keeps its Divine numbers.
+            var asIs = isDivine || isExalted;
+            var d = asIs || divine is null ? null : JsonSerializer.Deserialize<StatJson>(divine.Stat, Json);
+            double? Chg(double? own, double? div) => asIs ? own : own is { } o && div is { } v ? (1 + o) * (1 + v) - 1 : null;
+            var ds = divine?.SparkDiv ?? [];
+            // Both sparks are 4-hour steps ending now: line them up from the end.
+            var spark = asIs || ds.Length == 0 ? r.SparkDiv
+                : r.SparkDiv.Select((v, i) => v * ds[Math.Clamp(ds.Length - r.SparkDiv.Length + i, 0, ds.Length - 1)]).ToArray();
+            var sig = r.SignalsEx is { } j ? JsonSerializer.Deserialize<ExSignals>(j, Json) : null;
+            return new ItemRowDto(r.ItemId, r.Name ?? Anchors.NameOf(path) ?? path.Humanized, r.Path, r.Category, r.Mapped, s.Hour,
+                isExalted ? 1 : s.PriceDiv * divEx, isExalted ? 1 / divEx : s.PriceDiv, Chg(s.Chg1h, d?.Chg1h), Chg(s.Chg24h, d?.Chg24h), Chg(s.Chg7d, d?.Chg7d),
+                s.Vol24hEx, s.Vol24hEx / divEx, s.Vol24hItem, s.HoursTraded24h, s.Stock, s.StockChg24h, sig?.Z, sig?.Rsi, s.Confidence, isExalted, spark);
+        }
         return new ItemRowDto(r.ItemId, r.Name ?? Anchors.NameOf(path) ?? path.Humanized, r.Path, r.Category, r.Mapped, s.Hour,
             s.PriceDiv, s.PriceEx, s.Chg1h, s.Chg24h, s.Chg7d,
             double.IsFinite(divEx) && divEx > 0 ? s.Vol24hEx / divEx : 0, s.Vol24hEx, s.Vol24hItem, s.HoursTraded24h,
             s.Stock, s.StockChg24h, s.ZValue, s.Rsi14, s.Confidence, r.Path == Anchors.Divine.Value, r.SparkDiv);
+    }
+
+    /// <summary>The row in the Chaos view. Changes in Chaos are the item's Div changes against the Chaos Orb's own Div changes;
+    /// the Divine (whose stored numbers are in Ex) moves by the inverse of the Chaos Orb's. The Chaos Orb itself, constant in
+    /// Chaos, is shown in Exalted (the other unit), through the Divine's Ex numbers.</summary>
+    private static ItemRowDto ToChaosRow(LatestRow r, StatJson s, ItemPath path, double divEx, double chaosDiv, LatestRow? divine, LatestRow chaos)
+    {
+        var isChaos = r.Path == Anchors.Chaos.Value;
+        var isDivine = r.Path == Anchors.Divine.Value;
+        var cs = JsonSerializer.Deserialize<StatJson>(chaos.Stat, Json);
+        var ds = divine is null ? null : JsonSerializer.Deserialize<StatJson>(divine.Stat, Json);
+        double? Chg(double? own, double? chaosOwn, double? divineOwn)
+        {
+            if (isChaos) return own is { } o && divineOwn is { } d ? (1 + o) * (1 + d) - 1 : null; // in Ex: Chaos in Div × Div in Ex
+            var inDiv = isDivine ? 0 : own;
+            return inDiv is { } x && chaosOwn is { } c && c > -1 ? (1 + x) / (1 + c) - 1 : null;
+        }
+        var cspark = chaos.SparkDiv;
+        double At(double[] a, int len, int i) => a.Length == 0 ? double.NaN : a[Math.Clamp(a.Length - len + i, 0, a.Length - 1)];
+        var dspark = divine?.SparkDiv ?? [];
+        var spark = isChaos
+            ? r.SparkDiv.Select((v, i) => v * At(dspark, r.SparkDiv.Length, i)).ToArray()
+            : isDivine
+                ? r.SparkDiv.Select((_, i) => At(cspark, r.SparkDiv.Length, i) is var c && c > 0 ? 1 / c : double.NaN).ToArray()
+                : r.SparkDiv.Select((v, i) => At(cspark, r.SparkDiv.Length, i) is var c && c > 0 ? v / c : double.NaN).ToArray();
+        if (spark.Any(double.IsNaN)) spark = r.SparkDiv;
+        var sig = r.SignalsChaos is { } j ? JsonSerializer.Deserialize<ExSignals>(j, Json) : null;
+        var priceDiv = isDivine ? 1 : s.PriceDiv;
+        return new ItemRowDto(r.ItemId, r.Name ?? Anchors.NameOf(path) ?? path.Humanized, r.Path, r.Category, r.Mapped, s.Hour,
+            isChaos ? 1 : priceDiv * chaosDiv, isChaos ? s.PriceEx : priceDiv * divEx,
+            Chg(s.Chg1h, cs?.Chg1h, ds?.Chg1h), Chg(s.Chg24h, cs?.Chg24h, ds?.Chg24h), Chg(s.Chg7d, cs?.Chg7d, ds?.Chg7d),
+            s.Vol24hEx / divEx * chaosDiv, s.Vol24hEx, s.Vol24hItem, s.HoursTraded24h, s.Stock, s.StockChg24h, sig?.Z, sig?.Rsi, s.Confidence, isChaos, spark);
     }
 
     /// <param name="minVolDiv">Liquidity bar for gainers/losers, in Div traded per day (scaled to the window).</param>
@@ -123,9 +191,10 @@ public sealed class Queries(Db db, MarketRepository markets, RawHourRepository r
             await Anchor("div_ex", "Divine Orb", "Ex"),
             await Anchor("chaos_div", "Divine Orb", "Chaos"),
             await Anchor("chaos_ex", "Chaos Orb", "Ex"),
-            await Anchor("volume_div", Loc.T("Traded value (last hour)", "Оборот (последний час)"), "Div"),
+            await Anchor("volume_" + Unit.Current, Loc.T("Traded value (last hour)", "Оборот (последний час)"), Unit.Short),
         };
 
+        if (!Unit.IsDiv) minVolDiv = Unit.FromDiv(minVolDiv, await RatesAsync(leagueId, asOfDt, ct));
         var movers = asOf is null ? [] : await MoversAsync(leagueId, asOf.Value, window, ct);
         var liquid = movers.Where(m => m.Stat.Change is not null && Movers.IsLiquid(m.Stat, window, minVolDiv, asOf!.Value)).ToList();
         return new OverviewDto(league, asOf,
@@ -140,8 +209,8 @@ public sealed class Queries(Db db, MarketRepository markets, RawHourRepository r
     {
         var items = (await ItemsAsync(leagueId, window.Hours, ct)).ToDictionary(i => i.ItemId);
         await using var c = await db.OpenAsync(ct);
-        var rows = await c.QueryAsync<(int ItemId, DateTime Hour, double PriceDiv, double PriceEx, long VolItem, double VolEx)>(new CommandDefinition("""
-            SELECT item_id, hour, price_div, price_ex, vol_item, vol_ex FROM price_hour
+        var rows = await c.QueryAsync<(int ItemId, DateTime Hour, double PriceDiv, double PriceEx, long VolItem, double VolEx, double PriceChaos)>(new CommandDefinition("""
+            SELECT item_id, hour, price_div, price_ex, vol_item, vol_ex, price_chaos FROM price_hour
             WHERE league_id = @leagueId AND hour > @from AND hour <= @to
             """, new
             {
@@ -154,16 +223,17 @@ public sealed class Queries(Db db, MarketRepository markets, RawHourRepository r
         foreach (var g in rows.GroupBy(r => r.ItemId))
         {
             if (!items.TryGetValue(g.Key, out var item)) continue;
+            // In the Chaos view the Div column carries Chaos prices: the maths below is the same.
             var obs = g.Select(r => new MoverObs(new DateTimeOffset(DateTime.SpecifyKind(r.Hour, DateTimeKind.Utc)).ToUnixTimeSeconds(),
-                r.PriceDiv, r.PriceEx, r.VolItem, r.VolEx)).ToList();
-            if (Movers.Compute(obs, asOf, window, item.PricedInEx) is not { } s) continue;
+                Unit.IsChaos ? r.PriceChaos : r.PriceDiv, r.PriceEx, r.VolItem, r.VolEx)).ToList();
+            if (Movers.Compute(obs, asOf, window, Unit.IsEx != item.PricedInEx, Unit.IsEx) is not { } s) continue;
             result.Add((s, new MoverRowDto(item.ItemId, item.Name, item.Category, item.PriceDiv, item.PriceEx,
                 s.Change, s.VolDiv, s.HoursTraded, item.PricedInEx, item.Spark)));
         }
         return result;
     }
 
-    public static readonly string[] IndexNames = ["div_ex", "chaos_div", "chaos_ex", "volume_div", "volume_ex", "markets_active", "markets_listed", "items_traded"];
+    public static readonly string[] IndexNames = ["div_ex", "chaos_div", "chaos_ex", "volume_div", "volume_ex", "volume_chaos", "markets_active", "markets_listed", "items_traded"];
 
     public async Task<IReadOnlyList<PointDto>> IndexAsync(int leagueId, string name, CancellationToken ct)
     {
@@ -234,6 +304,8 @@ public sealed class Queries(Db db, MarketRepository markets, RawHourRepository r
     public async Task<IReadOnlyList<StatPointDto>> StatsAsync(int leagueId, int itemId, CancellationToken ct)
     {
         var anchors = await DivineIdAsync(ct);
+        if (Unit.IsEx && itemId != await ExaltedIdAsync(ct)) return await StatsInExAsync(leagueId, itemId, ct);
+        if (Unit.IsChaos) return await StatsInChaosAsync(leagueId, itemId, itemId == await ChaosIdAsync(ct), ct);
         var useEx = itemId == anchors;
         await using var c = await db.OpenAsync(ct);
         return (await c.QueryAsync<(DateTime hour, double pd, double pe, double? ma24, double? ma7, double? rsi, double? z)>(new CommandDefinition("""
@@ -241,6 +313,47 @@ public sealed class Queries(Db db, MarketRepository markets, RawHourRepository r
                 WHERE league_id = @leagueId AND item_id = @itemId ORDER BY hour
                 """, new { leagueId, itemId }, cancellationToken: ct)))
             .Select(r => new StatPointDto(Unix(r.hour), useEx ? r.pe : r.pd, r.ma24, r.ma7, r.rsi, r.z)).ToList();
+    }
+
+    /// <summary>At most this many traded hours are read for an item's indicators in Ex (about four months).</summary>
+    private const int MaxStatHours = 3000;
+
+    /// <summary>The same indicators measured in Exalted. Only the Div ones are stored, so this one item's are computed here.</summary>
+    private async Task<IReadOnlyList<StatPointDto>> StatsInExAsync(int leagueId, int itemId, CancellationToken ct)
+    {
+        await using var c = await db.OpenAsync(ct);
+        var obs = (await c.QueryAsync<(DateTime hour, double pd, double pe, long vi, double ve, long st, double conf)>(new CommandDefinition("""
+                SELECT hour, price_div, price_ex, vol_item, vol_ex, stock_item, confidence::float8 FROM price_hour
+                WHERE league_id = @leagueId AND item_id = @itemId AND price_ex > 0 ORDER BY hour DESC LIMIT @max
+                """, new { leagueId, itemId, max = MaxStatHours }, cancellationToken: ct)))
+            .Reverse().Select(r => new SeriesObs(Unix(r.hour), r.pd, r.pe, r.vi, r.ve, r.st, r.conf)).ToList();
+        return Indicators.Compute(obs, 0, useEx: true)
+            .Select(s => new StatPointDto(s.Hour, s.PriceEx, s.Ma24hDiv, s.Ma7dDiv, s.Rsi14, s.ZValue)).ToList();
+    }
+
+    /// <summary>The same indicators measured in Chaos (the Chaos Orb itself in Exalted), computed here like the Ex ones.</summary>
+    private async Task<IReadOnlyList<StatPointDto>> StatsInChaosAsync(int leagueId, int itemId, bool isChaos, CancellationToken ct)
+    {
+        await using var c = await db.OpenAsync(ct);
+        var obs = (await c.QueryAsync<(DateTime hour, double pc, double pe, long vi, double ve, long st, double conf)>(new CommandDefinition("""
+                SELECT hour, price_chaos, price_ex, vol_item, vol_ex, stock_item, confidence::float8 FROM price_hour
+                WHERE league_id = @leagueId AND item_id = @itemId AND price_chaos > 0 ORDER BY hour DESC LIMIT @max
+                """, new { leagueId, itemId, max = MaxStatHours }, cancellationToken: ct)))
+            .Reverse().Select(r => new SeriesObs(Unix(r.hour), isChaos ? r.pe : r.pc, r.pe, r.vi, r.ve, r.st, r.conf)).ToList();
+        return Indicators.Compute(obs, 0)
+            .Select(s => new StatPointDto(s.Hour, s.PriceDiv, s.Ma24hDiv, s.Ma7dDiv, s.Rsi14, s.ZValue)).ToList();
+    }
+
+    private async Task<int?> ChaosIdAsync(CancellationToken ct)
+    {
+        await using var c = await db.OpenAsync(ct);
+        return await c.ExecuteScalarAsync<int?>(new CommandDefinition("SELECT id FROM item WHERE path = @p", new { p = Anchors.Chaos.Value }, cancellationToken: ct));
+    }
+
+    private async Task<int?> ExaltedIdAsync(CancellationToken ct)
+    {
+        await using var c = await db.OpenAsync(ct);
+        return await c.ExecuteScalarAsync<int?>(new CommandDefinition("SELECT id FROM item WHERE path = @p", new { p = Anchors.Exalted.Value }, cancellationToken: ct));
     }
 
     private async Task<int?> DivineIdAsync(CancellationToken ct)
@@ -251,10 +364,10 @@ public sealed class Queries(Db db, MarketRepository markets, RawHourRepository r
 
     public async Task<ItemDetailDto?> ItemAsync(int leagueId, int itemId, CancellationToken ct)
     {
-        var divEx = await LatestIndexAsync(leagueId, "div_ex", null, ct) ?? double.NaN;
+        var rates = await RatesAsync(leagueId, null, ct);
         await using var c = await db.OpenAsync(ct);
-        var latest = await c.QuerySingleOrDefaultAsync<LatestRow>(new CommandDefinition("""
-            SELECT l.item_id, i.path, i.name, i.category, i.mapped, l.hour, l.stat::text AS stat, l.spark_div
+        var latest = await c.QuerySingleOrDefaultAsync<LatestRow>(new CommandDefinition($"""
+            SELECT {LatestCols}
             FROM item_latest l JOIN item i ON i.id = l.item_id WHERE l.league_id = @leagueId AND l.item_id = @itemId
             """, new { leagueId, itemId }, cancellationToken: ct));
         if (latest is null) return null;
@@ -277,8 +390,17 @@ public sealed class Queries(Db db, MarketRepository markets, RawHourRepository r
                 q.li > 0 ? (double)q.lq / q.li : 0, q.hi > 0 ? (double)q.hq / q.hi : 0, q.vol24, q.stock))
             .ToList();
 
-        var isDivine = latest.Path == Anchors.Divine.Value;
-        return new ItemDetailDto(ToRow(latest, divEx), meta.image, Unix(meta.first), isDivine ? "ex" : "div", quotes);
+        // The unit the charts start in: the view's, except for the yardstick itself, which would be a flat line at 1.
+        var isYardstick = latest.Path == Unit.Yardstick(Anchors.Divine, Anchors.Exalted, Anchors.Chaos).Value;
+        async Task<LatestRow?> Anchor(ItemPath p) => await c.QuerySingleOrDefaultAsync<LatestRow>(new CommandDefinition($"""
+            SELECT {LatestCols} FROM item_latest l JOIN item i ON i.id = l.item_id
+            WHERE l.league_id = @leagueId AND i.path = @p
+            """, new { leagueId, p = p.Value }, cancellationToken: ct));
+        var divine = Unit.IsDiv ? null : await Anchor(Anchors.Divine);
+        var chaos = Unit.IsChaos ? await Anchor(Anchors.Chaos) : null;
+        // The unit the charts start in, as a numeraire: the view's own, or the other one for the yardstick itself.
+        var pricedIn = isYardstick ? Unit.OtherCode : Unit.Current;
+        return new ItemDetailDto(ToRow(latest, rates, divine, chaos), meta.image, Unix(meta.first), pricedIn, quotes);
     }
 
     // ---- Lifecycle ----
@@ -315,7 +437,7 @@ public sealed class Queries(Db db, MarketRepository markets, RawHourRepository r
                   + $". 80% исходов легли между {Pct(s.ErrP10)} и {Pct(s.ErrP90)} от прогнозной цены; лишь {Share(s.Coverage)} — внутри собственного диапазона прошлых лиг."
                   + (s.Picks > 0 ? $" Покупки окупились в {Rate(s.PickHit, s.Picks)} (медиана {Pct(s.PickMedianGain)} после издержек, худшая {Pct(s.PickWorstGain)})." : "")
                   + (s.Sells > 0 ? $" Продажи были верны в {Rate(s.SellHit, s.Sells)}." : "")
-                  + (s.HoldSwitches > 0 ? $" «Держать X вместо Divine» было лучше Divine в {s.HoldSwitchWins} из {s.HoldSwitches} проверок." : "");
+                  + (s.HoldSwitches > 0 ? $" «Держать X вместо {Unit.One}» было лучше {Unit.One} в {s.HoldSwitchWins} из {s.HoldSwitches} проверок." : "");
         }
         else
         {
@@ -328,7 +450,7 @@ public sealed class Queries(Db db, MarketRepository markets, RawHourRepository r
                   + $". 80% of outcomes landed between {Pct(s.ErrP10)} and {Pct(s.ErrP90)} of the predicted price; only {Share(s.Coverage)} inside the past leagues' own range."
                   + (s.Picks > 0 ? $" Buy picks paid off {Rate(s.PickHit, s.Picks)} (median {Pct(s.PickMedianGain)} after costs, worst {Pct(s.PickWorstGain)})." : "")
                   + (s.Sells > 0 ? $" Sell picks were right {Rate(s.SellHit, s.Sells)}." : "")
-                  + (s.HoldSwitches > 0 ? $" \"Hold X instead of Divines\" beat Divines in {s.HoldSwitchWins} of {s.HoldSwitches} checks." : "");
+                  + (s.HoldSwitches > 0 ? $" \"Hold X instead of {Unit.Plural}\" beat {Unit.Plural} in {s.HoldSwitchWins} of {s.HoldSwitches} checks." : "");
         }
         return new AccuracyDto(kind, mode, SpanLabel(from), SpanLabel(to), s.Predictions, s.Leagues, s.DirectionHit, s.Confident, s.ConfidentHit,
             s.Coverage, s.ErrP10, s.ErrMedian, s.ErrP90, s.MedianAbsError, s.Picks, s.PickHit, s.PickMedianGain, s.PickWorstGain,
@@ -340,8 +462,8 @@ public sealed class Queries(Db db, MarketRepository markets, RawHourRepository r
     {
         await using var c = await db.OpenAsync(ct);
         var json = await c.ExecuteScalarAsync<string?>(new CommandDefinition(
-            "SELECT stats::text FROM backtest_summary WHERE kind = @kind AND mode = @mode AND from_phase = @f AND to_phase = @t",
-            new { kind, mode, f = (short)from, t = (short)to }, cancellationToken: ct));
+            "SELECT stats::text FROM backtest_summary WHERE unit = @unit AND kind = @kind AND mode = @mode AND from_phase = @f AND to_phase = @t",
+            new { unit = Unit.Current, kind, mode, f = (short)from, t = (short)to }, cancellationToken: ct));
         return json is null ? null : ToAccuracy(kind, mode, from, to, System.Text.Json.JsonSerializer.Deserialize<BacktestStats>(json, StatsJson)!);
     }
 
@@ -349,19 +471,20 @@ public sealed class Queries(Db db, MarketRepository markets, RawHourRepository r
     {
         await using var c = await db.OpenAsync(ct);
         var rows = (await c.QueryAsync<(string kind, string mode, short f, short t, string stats, DateTime at)>(new CommandDefinition(
-            "SELECT kind, mode, from_phase, to_phase, stats::text, computed_at FROM backtest_summary ORDER BY kind, mode, from_phase, to_phase",
+            "SELECT kind, mode, from_phase, to_phase, stats::text, computed_at FROM backtest_summary WHERE unit = @unit ORDER BY kind, mode, from_phase, to_phase",
+            new { unit = Unit.Current },
             cancellationToken: ct))).ToList();
         var leagues = (await c.QueryAsync<string>(new CommandDefinition("""
-            SELECT l.name FROM league l JOIN (SELECT DISTINCT league_id FROM backtest_prediction WHERE mode = 'loo') p ON p.league_id = l.id
+            SELECT l.name FROM league l JOIN (SELECT DISTINCT league_id FROM backtest_prediction WHERE mode = 'loo' AND unit = @unit) p ON p.league_id = l.id
             ORDER BY coalesce(l.start_utc, l.first_hour)
-            """, cancellationToken: ct))).ToList();
+            """, new { unit = Unit.Current }, cancellationToken: ct))).ToList();
         var method = Loc.T("Each past league is predicted from the other past leagues only (\"loo\"), or only from leagues that "
             + "started before it (\"forward\": what we would really have known, fewer leagues), using exactly the rules the site uses now. "
-            + "Prices are each phase's typical (median) price, in Divines; picks pay buying and selling costs. Few leagues: "
+            + "Prices are each phase's typical (median) price, in " + Unit.Plural + "; picks pay buying and selling costs. Few leagues: "
             + "these are rough rates, and 1.0 may behave differently from all of them.",
             "Каждая прошлая лига предсказывается только по остальным прошлым лигам («loo», без одной лиги) или только по лигам, "
             + "начавшимся раньше неё («вперёд»: то, что мы действительно знали бы, лиг меньше), ровно по тем правилам, что сайт применяет сейчас. "
-            + "Цены — типичная (медианная) цена каждой фазы в Divine; покупки и продажи платят издержки. Лиг мало: "
+            + "Цены — типичная (медианная) цена каждой фазы в " + Unit.One + "; покупки и продажи платят издержки. Лиг мало: "
             + "это грубые оценки, и 1.0 может вести себя иначе, чем все они.");
         return new BacktestDto(rows.Count == 0 ? null : Unix(rows.Max(r => r.at)), leagues, method,
             rows.Select(r => ToAccuracy(r.kind, r.mode, r.f, r.t, System.Text.Json.JsonSerializer.Deserialize<BacktestStats>(r.stats, StatsJson)!)).ToList());
@@ -374,15 +497,15 @@ public sealed class Queries(Db db, MarketRepository markets, RawHourRepository r
         var rows = (await c.QueryAsync<(string league, int league_id, short f, short t, double pred, double lo, double hi, short n, float agree, double actual)>(new CommandDefinition("""
             SELECT l.name, l.id, p.from_phase, p.to_phase, p.predicted, p.lo, p.hi, p.n, p.agree, p.actual
             FROM backtest_prediction p JOIN league l ON l.id = p.league_id
-            WHERE p.kind = @kind AND p.mode = 'loo' AND p.item_id = ANY(@ids)
+            WHERE p.unit = @unit AND p.kind = @kind AND p.mode = 'loo' AND p.item_id = ANY(@ids)
             ORDER BY p.from_phase, p.to_phase, coalesce(l.start_utc, l.first_hour)
-            """, new { kind, ids }, cancellationToken: ct))).ToList();
+            """, new { unit = Unit.Current, kind, ids }, cancellationToken: ct))).ToList();
         var preds = rows.Select(r => new BacktestPrediction(BacktestMode.LeaveOneOut, r.league_id, 0, r.f, r.t, r.pred, r.lo, r.hi, r.n, r.agree, r.actual)).ToList();
         var picks = kind != "currency" ? [] : (await c.QueryAsync<(string league, short f, short t, string list, string side, double exp, double actual, double gain)>(new CommandDefinition("""
             SELECT l.name, p.from_phase, p.to_phase, p.list, p.side, p.expected, p.actual, p.gain
             FROM backtest_pick p JOIN league l ON l.id = p.league_id
-            WHERE p.mode = 'loo' AND p.item_id = ANY(@ids) ORDER BY p.from_phase, p.to_phase, coalesce(l.start_utc, l.first_hour)
-            """, new { ids }, cancellationToken: ct))).ToList();
+            WHERE p.unit = @unit AND p.mode = 'loo' AND p.item_id = ANY(@ids) ORDER BY p.from_phase, p.to_phase, coalesce(l.start_utc, l.first_hour)
+            """, new { unit = Unit.Current, ids }, cancellationToken: ct))).ToList();
         if (rows.Count == 0 && picks.Count == 0) return null;
         var points = rows.Zip(preds, (r, p) => new TrackPointDto(r.league, SpanLabel(r.f), SpanLabel(r.t), r.pred, r.lo, r.hi, r.n, r.agree, r.actual,
             p.Confident, p.DirectionRight, p.InRange, p.Error)).ToList();
@@ -421,16 +544,20 @@ public sealed class Queries(Db db, MarketRepository markets, RawHourRepository r
             SELECT DISTINCT v.league_id FROM lifecycle_value v JOIN league l ON l.id = v.league_id WHERE l.hardcore = @hardcore
             """, new { hardcore }, cancellationToken: ct))).ToHashSet();
         var ids = past.Concat(current is null ? [] : [current.Id]).Distinct().ToArray();
-        var rows = (await c.QueryAsync<(int league, int day, double pd, double pe, int hours)>(new CommandDefinition("""
+        var rows = (await c.QueryAsync<(int league, int day, double pd, double pe, int hours, double pc)>(new CommandDefinition("""
             SELECT p.league_id, floor(extract(epoch FROM p.hour - coalesce(l.start_utc, l.first_hour)) / 86400)::int AS day,
                    percentile_cont(0.5) WITHIN GROUP (ORDER BY p.price_div), percentile_cont(0.5) WITHIN GROUP (ORDER BY p.price_ex),
-                   count(*) FILTER (WHERE p.vol_item > 0)::int
+                   count(*) FILTER (WHERE p.vol_item > 0)::int, percentile_cont(0.5) WITHIN GROUP (ORDER BY p.price_chaos)
             FROM price_hour p JOIN league l ON l.id = p.league_id
             WHERE p.item_id = @itemId AND p.league_id = ANY(@ids) AND p.price_div > 0
             GROUP BY 1, 2 HAVING floor(extract(epoch FROM min(p.hour) - min(coalesce(l.start_utc, l.first_hour))) / 86400) >= 0
             ORDER BY 1, 2
             """, new { itemId, ids }, cancellationToken: ct, commandTimeout: 120))).ToList();
-        var byLeague = rows.GroupBy(r => r.league).ToDictionary(g => g.Key, g => g.Select(r => new DayPoint(r.day, r.pd, r.pe, r.hours)).ToList());
+        var byLeague = rows.GroupBy(r => r.league).ToDictionary(g => g.Key, g => g.Select(r =>
+        {
+            var (y, o, _) = Unit.Rotate(r.pd, r.pe, r.pc);
+            return new DayPoint(r.day, y, o, r.hours);
+        }).ToList());
         var curves = new List<LeagueCurveDto>();
         foreach (var l in leagues.Where(l => byLeague.ContainsKey(l.Id)).OrderBy(l => l.Start))
         {
@@ -450,14 +577,18 @@ public sealed class Queries(Db db, MarketRepository markets, RawHourRepository r
         var row = dto.Items.FirstOrDefault();
         if (row is null) return new LifecycleItemDto(null, dto.Phases, []);
         await using var c = await db.OpenAsync(ct);
-        var rows = await c.QueryAsync<(int leagueId, string name, DateTime? startUtc, DateTime? firstHour, short phase, double pd, double pe, double vol, int hours, string? suspect)>(new CommandDefinition("""
-            SELECT l.id, l.name, l.start_utc, l.first_hour, v.phase, v.price_div, v.price_ex, v.vol_div, v.hours_traded, v.suspect
+        var rows = await c.QueryAsync<(int leagueId, string name, DateTime? startUtc, DateTime? firstHour, short phase, double pd, double pe, double vol, int hours, string? suspect, double pc)>(new CommandDefinition("""
+            SELECT l.id, l.name, l.start_utc, l.first_hour, v.phase, v.price_div, v.price_ex, v.vol_div, v.hours_traded, v.suspect, v.price_chaos
             FROM lifecycle_value v JOIN league l ON l.id = v.league_id
             WHERE v.item_id = @itemId AND l.hardcore = @hardcore ORDER BY l.first_hour, v.phase
             """, new { itemId, hardcore }, cancellationToken: ct));
         var per = rows.GroupBy(r => (r.leagueId, r.name, start: r.startUtc ?? r.firstHour))
             .Select(g => new LeagueLifecycleDto(g.Key.leagueId, g.Key.name, g.Key.start is null ? 0 : Unix(g.Key.start.Value),
-                g.Select(r => new LeaguePhaseValueDto(r.phase, r.pd, r.pe, r.vol, r.hours, r.suspect)).ToList()))
+                g.Select(r =>
+                {
+                    var (y, o, _) = Unit.Rotate(r.pd, r.pe, r.pc);
+                    return new LeaguePhaseValueDto(r.phase, y, o, r.pd > 0 ? r.vol * y / r.pd : 0, r.hours, r.suspect);
+                }).ToList()))
             .ToList();
         return new LifecycleItemDto(row, dto.Phases, per);
     }
@@ -484,8 +615,27 @@ public sealed class Queries(Db db, MarketRepository markets, RawHourRepository r
             SELECT item_id, phase, median_idx, lo_idx, hi_idx, median_div, median_ex, n FROM lifecycle_agg
             WHERE hardcore = @hardcore AND (@onlyItem::int IS NULL OR item_id = @onlyItem)
             """, new { hardcore, onlyItem }, cancellationToken: ct))).ToLookup(x => x.item);
-        var moves = (await c.QueryAsync<(int item, short f, short t, double md, double lo, double hi, double me, double loEx, double hiEx, short n, float agree, short excluded)>(new CommandDefinition("""
-            SELECT item_id, from_phase, to_phase, median_div, lo_div, hi_div, median_ex, lo_ex, hi_ex, n, agree, excluded FROM lifecycle_move
+        if (!Unit.IsDiv)
+        {
+            // The stored index is on Div prices (except the Divine's): rebuild it in the unit. The yardstick itself is indexed in
+            // the other unit (Exalted in Div, Chaos in Ex).
+            var yardId = Unit.IsEx ? await ExaltedIdAsync(ct) : await ChaosIdAsync(ct);
+            levels = (await c.QueryAsync<(int league, int item, short phase, double pd, double pe, double vol, int hours, string? suspect, double pc)>(new CommandDefinition("""
+                    SELECT v.league_id, v.item_id, v.phase, v.price_div, v.price_ex, v.vol_div, v.hours_traded, v.suspect, v.price_chaos
+                    FROM lifecycle_value v JOIN league l ON l.id = v.league_id
+                    WHERE l.hardcore = @hardcore AND (@onlyItem::int IS NULL OR v.item_id = @onlyItem)
+                    """, new { hardcore, onlyItem }, cancellationToken: ct)))
+                .GroupBy(v => v.item)
+                .SelectMany(g => Core.Analytics.Lifecycle.Aggregate(g.GroupBy(v => v.league).Select(l => (IReadOnlyList<PhaseValue>)l
+                        .Select(v => new PhaseValue(v.phase, v.pd, v.pe, v.vol, v.hours, v.suspect, v.pc).InUnit()).ToList()).ToList(), useEx: g.Key == yardId)
+                    .Select(a => (item: g.Key, phase: (short)a.Phase, mi: a.MedianIndex, lo: a.LoIndex, hi: a.HiIndex, md: a.MedianDiv, me: a.MedianEx, n: (short)a.N)))
+                .ToLookup(x => x.item);
+            divineId = yardId;
+        }
+        // Primary unit first, then the other one.
+        var (u, o, agreeCol) = Unit.IsEx ? ("ex", "div", "agree_ex") : Unit.IsChaos ? ("chaos", "ex", "agree_chaos") : ("div", "ex", "agree");
+        var moves = (await c.QueryAsync<(int item, short f, short t, double md, double lo, double hi, double me, double loEx, double hiEx, short n, float agree, short excluded)>(new CommandDefinition($"""
+            SELECT item_id, from_phase, to_phase, median_{u}, lo_{u}, hi_{u}, median_{o}, lo_{o}, hi_{o}, n, {agreeCol}, excluded FROM lifecycle_move
             WHERE hardcore = @hardcore AND (@onlyItem::int IS NULL OR item_id = @onlyItem)
             """, new { hardcore, onlyItem }, cancellationToken: ct))).ToLookup(x => x.item);
         var vol = (await c.QueryAsync<(int item, double perDay)>(new CommandDefinition("""
@@ -493,6 +643,12 @@ public sealed class Queries(Db db, MarketRepository markets, RawHourRepository r
             FROM lifecycle_value v JOIN league l ON l.id = v.league_id
             WHERE l.hardcore = @hardcore AND (@onlyItem::int IS NULL OR v.item_id = @onlyItem) GROUP BY v.item_id
             """, new { hardcore, onlyItem }, cancellationToken: ct))).ToDictionary(x => x.item, x => x.perDay);
+        if (!Unit.IsDiv && current is not null)
+        {
+            // Past volumes at today's rate: the same scale as the liquidity rule they are compared with.
+            var rate = Unit.PerDiv(await RatesAsync(current.Id, null, ct));
+            vol = vol.ToDictionary(x => x.Key, x => x.Value * rate);
+        }
 
         var rows = new List<LifecycleRowDto>();
         foreach (var (id, it) in items)
@@ -514,10 +670,20 @@ public sealed class Queries(Db db, MarketRepository markets, RawHourRepository r
 
     // ---- Long term (permanent leagues) ----
 
+    /// <summary>The permanent league with the longest measured history: a second one opened with 1.0 and has none yet.</summary>
+    private async Task<LeagueDto?> PermanentLeagueAsync(IReadOnlyList<LeagueDto> leagues, bool hardcore, CancellationToken ct)
+    {
+        await using var c = await db.OpenAsync(ct);
+        var days = (await c.QueryAsync<(int league, int days)>(new CommandDefinition(
+            "SELECT league_id, max(days_traded) FROM longterm_item WHERE segment = 'all' GROUP BY league_id", cancellationToken: ct))).ToDictionary(x => x.league, x => x.days);
+        return leagues.Where(l => l.Kind == "standard" && l.Hardcore == hardcore)
+            .OrderByDescending(l => days.GetValueOrDefault(l.Id)).ThenByDescending(l => l.LastHour).FirstOrDefault();
+    }
+
     public async Task<LongTermDto> LongTermAsync(bool hardcore, string segment, CancellationToken ct)
     {
         var leagues = await LeaguesAsync(ct);
-        var perm = leagues.Where(l => l.Kind == "standard" && l.Hardcore == hardcore).MaxBy(l => l.LastHour);
+        var perm = await PermanentLeagueAsync(leagues, hardcore, ct);
         var markers = leagues.Where(l => l.Kind is "challenge" or "event" && l.Hardcore == hardcore && perm is not null && l.Start > perm.Start).ToList();
         var newest = leagues.Count == 0 ? 0 : leagues.Max(l => l.LastHour ?? 0);
         var starts = markers.Select(l => new LeagueMarkerDto(l.Name, l.Start!.Value)).OrderBy(m => m.T).ToList();
@@ -525,23 +691,23 @@ public sealed class Queries(Db db, MarketRepository markets, RawHourRepository r
         if (perm is null) return new LongTermDto(null, segment, ["permanent", "all"], Core.Analytics.LongTerm.Horizons, starts, ends, []);
 
         await using var c = await db.OpenAsync(ct);
-        var p = new { leagueId = perm.Id, segment };
+        var p = new { leagueId = perm.Id, segment, unit = Unit.Current };
         string[] segments = ["permanent", "all"];
-        var divineId = await c.ExecuteScalarAsync<int?>(new CommandDefinition("SELECT id FROM item WHERE path = @p", new { p = Anchors.Divine.Value }, cancellationToken: ct));
+        var divineId = await c.ExecuteScalarAsync<int?>(new CommandDefinition("SELECT id FROM item WHERE path = @p", new { p = Unit.Yardstick(Anchors.Divine, Anchors.Exalted, Anchors.Chaos).Value }, cancellationToken: ct));
 
         var holds = (await c.QueryAsync<(int item, int h, int w, double n, double med, double p10, double p90, double hit, double? medEx, double? hitEx, double? medChaos)>(new CommandDefinition("""
             SELECT item_id, horizon_d, windows, n_eff, med_div, p10_div, p90_div, hit_div, med_ex, hit_ex, med_chaos
-            FROM longterm_hold WHERE league_id = @leagueId AND segment = @segment ORDER BY horizon_d
+            FROM longterm_hold WHERE unit = @unit AND league_id = @leagueId AND segment = @segment ORDER BY horizon_d
             """, p, cancellationToken: ct))).ToLookup(x => x.item, x => new HoldDto(x.h, x.w, x.n, x.med, x.p10, x.p90, x.hit, x.medEx, x.hitEx, x.medChaos));
         var events = (await c.QueryAsync<(int item, string kind, int n, double med, double lo, double hi, double agree)>(new CommandDefinition("""
-            SELECT item_id, kind, events, med_div, lo_div, hi_div, agree FROM longterm_event WHERE league_id = @leagueId AND segment = @segment
+            SELECT item_id, kind, events, med_div, lo_div, hi_div, agree FROM longterm_event WHERE unit = @unit AND league_id = @leagueId AND segment = @segment
             """, p, cancellationToken: ct))).ToLookup(x => x.item, x => new EventEffectDto(x.kind, x.n, x.med, x.lo, x.hi, x.agree));
         var rows = await c.QueryAsync<(int item, string path, string? name, string category, DateTime first, DateTime last, int days,
             double? cagrDiv, double? cagrEx, double? vol, double? dd, double? volDiv, double? lastDiv, double? lastEx)>(new CommandDefinition("""
             SELECT t.item_id, i.path, i.name, i.category, t.first_day, t.last_day, t.days_traded,
                    t.cagr_div, t.cagr_ex, t.ann_vol, t.max_drawdown, t.med_vol_div_day, t.last_div, t.last_ex
             FROM longterm_item t JOIN item i ON i.id = t.item_id
-            WHERE t.league_id = @leagueId AND t.segment = @segment ORDER BY t.med_vol_div_day DESC NULLS LAST
+            WHERE t.unit = @unit AND t.league_id = @leagueId AND t.segment = @segment ORDER BY t.med_vol_div_day DESC NULLS LAST
             """, p, cancellationToken: ct));
 
         var items = rows.Select(r =>
@@ -558,7 +724,14 @@ public sealed class Queries(Db db, MarketRepository markets, RawHourRepository r
 
     /// <param name="mode">"now": the league as it is; "launch": as if it were day 0 (what to do at a new league's start).</param>
     public async Task<AdviceDto?> AdviceAsync(int leagueId, string mode, double minVolDiv, int top, CancellationToken ct) =>
-        (await AdviceCoreAsync(leagueId, mode, minVolDiv, top, null, ct))?.Dto;
+        await DivinesOnly(() => AdviceCoreAsync(leagueId, mode, minVolDiv, top, null, ct)) is { } a ? a.Dto : null;
+
+    /// <summary>The advice endpoint and its log are measured in Divines only, whatever the view's unit.</summary>
+    private static async Task<T> DivinesOnly<T>(Func<Task<T>> run)
+    {
+        using var _ = Unit.Use(Unit.Div);
+        return await run();
+    }
 
     /// <summary>
     /// Simplified advice. The look-ahead is the player's horizon (next milestone, stop day, or the league's announced
@@ -624,12 +797,12 @@ public sealed class Queries(Db db, MarketRepository markets, RawHourRepository r
         else
         {
             var leagues = await LeaguesAsync(ct);
-            var perm = leagues.Where(l => l.Kind == "standard" && l.Hardcore == league.Hardcore).MaxBy(l => l.LastHour);
+            var perm = await PermanentLeagueAsync(leagues, league.Hardcore, ct);
             const int horizonDays = 90;
             if (perm is not null)
                 foreach (var h in await c.QueryAsync<(int item, double med, double p10, double p90, double hit, double nEff)>(new CommandDefinition("""
                     SELECT item_id, med_div, p10_div, p90_div, hit_div, n_eff FROM longterm_hold
-                    WHERE league_id = @id AND segment = 'permanent' AND horizon_d = @horizonDays
+                    WHERE unit = 'div' AND league_id = @id AND segment = 'permanent' AND horizon_d = @horizonDays
                     """, new { id = perm.Id, horizonDays }, cancellationToken: ct)))
                     holds[h.item] = new HoldPrior(horizonDays, h.med, h.p10, h.p90, h.hit, h.nEff);
             basisLeagues = perm is null ? [] : [perm.Name];

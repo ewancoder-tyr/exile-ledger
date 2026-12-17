@@ -101,6 +101,7 @@ public sealed partial class PlayerApi(Db db, Queries queries, PlayerRepository p
             ? $"{Lifecycle.Phases[from].Label} → {Lifecycle.Phases[t].Label}"
             : Loc.T($"{Lifecycle.Phases[from].Label} (horizon inside this phase)", $"{Lifecycle.Phases[from].Label} (горизонт внутри этой фазы)");
         var exPerDiv = adviceLeagueId is { } id ? await queries.LatestIndexPublicAsync(id, "div_ex", ct) : null;
+        var chaosPerDiv = adviceLeagueId is { } cid ? await queries.LatestIndexPublicAsync(cid, "chaos_div", ct) : null;
         var d0 = DecideRules.Default;
         var dto = new ContextDto(ProfileMapping.ToDto(saved, updated), pending ? null : league, leagueName, pending, start, ageDays,
             ageDays < 0 ? Loc.T($"starts in {-ageDays:F1} days", $"начнётся через {-ageDays:F1} д") : phase.Label, horizon?.Label, horizon?.Day, exPerDiv,
@@ -109,7 +110,7 @@ public sealed partial class PlayerApi(Db db, Queries queries, PlayerRepository p
             new DecideThresholdsDto(profile.LootMinEx, rules.MinLeagues, rules.MinAgree, rules.HoldMove, rules.FallMove, rules.MinVolDiv),
             new DecideThresholdsDto(saved.LootMinEx, d0.MinLeagues, d0.MinAgree, d0.HoldMove, d0.FallMove, d0.MinVolDiv),
             Lifecycle.Phases.Select(p => new PhaseDto(p.Index, p.Label, p.FromDay, p.ToDay)).ToList(),
-            view.League is not null);
+            view.League is not null, Unit.Current, Unit.PerDiv(new Rates(exPerDiv, chaosPerDiv)), chaosPerDiv);
         return new Ctx(dto, profile, adviceLeagueId, pending, ageDays, from, to, rules);
     }
 
@@ -151,7 +152,7 @@ public sealed partial class PlayerApi(Db db, Queries queries, PlayerRepository p
         var ctx = await ContextAsync(user, ct);
         var names = await ItemNamesAsync(ct);
         var prices = ctx.AdviceLeagueId is { } id ? (await queries.ItemsAsync(id, 24 * 7, ct)).ToDictionary(r => r.ItemId) : [];
-        var divId = await DivineIdAsync(ct);
+        var divId = await YardstickIdAsync(ct);
         var items = (await player.HoldingsAsync(user, ct)).Select(h =>
         {
             var (name, cat) = names.GetValueOrDefault(h.ItemId, ($"#{h.ItemId}", "?"));
@@ -159,7 +160,7 @@ public sealed partial class PlayerApi(Db db, Queries queries, PlayerRepository p
             return new HoldingDto(h.ItemId, name, cat, h.Qty, price, price * h.Qty, Unix(h.UpdatedAt));
         }).OrderByDescending(h => h.ValueDiv ?? 0).ToList();
         var wealth = items.Sum(i => i.ValueDiv ?? 0);
-        return new HoldingsDto(items, wealth, ctx.Dto.ExPerDiv * wealth, items.Count == 0 ? null : items.Min(i => i.UpdatedAt));
+        return new HoldingsDto(items, wealth, ctx.Dto.ExPerDiv is not null ? Unit.Other(wealth, ctx.Dto.Rates()) : null, items.Count == 0 ? null : items.Min(i => i.UpdatedAt));
     }
 
     public async Task<ParseResultDto> ParseAsync(string text, CancellationToken ct)
@@ -177,6 +178,9 @@ public sealed partial class PlayerApi(Db db, Queries queries, PlayerRepository p
         await player.SaveHoldingsAsync(user, dto.Items.Select(i => (i.ItemId, i.Qty)), dto.Replace, ct);
         return null;
     }
+
+    /// <summary>The item everything is measured against: the Divine, or the Exalted Orb in the Exalt view.</summary>
+    private Task<int?> YardstickIdAsync(CancellationToken ct) => Unit.IsEx ? ExaltedIdAsync(ct) : Unit.IsChaos ? ChaosIdAsync(ct) : DivineIdAsync(ct);
 
     private async Task<int?> DivineIdAsync(CancellationToken ct)
     {
@@ -235,11 +239,11 @@ public sealed partial class PlayerApi(Db db, Queries queries, PlayerRepository p
         bool Exchange(AssetDecision d) => d.Asset.Kind == AssetKind.Currency && d.Asset.ItemId is not null && d.ToHorizon is not null && d.Outlook is not null;
         var buy = decide.Decisions.Where(d => d.Decision == Decision.Buy && Exchange(d) && !d.Asset.Anchor).Select(d => Pick(d, AdviceSide.Buy)).ToList();
         var sell = decide.Decisions.Where(d => d.Decision == Decision.SellNow && Exchange(d) && !d.Asset.Anchor).Select(d => Pick(d, AdviceSide.Sell)).ToList();
-        var currency = decide.Decisions.Where(d => Exchange(d) && (d.Asset.ItemId == exId || d.Asset.ItemId == chaosId))
+        var currency = decide.Decisions.Where(d => Exchange(d) && (d.Asset.ItemId == divId || d.Asset.ItemId == exId || d.Asset.ItemId == chaosId))
             .Select(d => Pick(d, d.Decision == Decision.SellNow || d.Outlook!.Expected < 0 ? AdviceSide.Sell : AdviceSide.Buy)).ToList();
         // In launch mode there are no live prices (market is empty), so no actions come out; wealth still counts Divines.
         var (hold, holdVerdict) = await HoldTargetAsync(ctx, ct);
-        var plan = Today.Plan(ctx.Profile, buy, sell, currency, ctx.Launch ? [] : market, holdings, divId, exId, ctx.Dto.ExPerDiv ?? 0, hold);
+        var plan = Today.Plan(ctx.Profile, buy, sell, currency, ctx.Launch ? [] : market, holdings, divId, exId, ctx.Dto.ExPerDiv ?? 0, hold, chaosId);
         // The page shows its own burn banner; the plan's wording would repeat it.
         notes.AddRange(plan.Notes.Where(n => !(ctx.Launch && n == Today.EnterHoldingsNote) && n != Today.BurnNote));
         string Cat(int id) => names.TryGetValue(id, out var n) ? n.Category : "?";
@@ -248,9 +252,9 @@ public sealed partial class PlayerApi(Db db, Queries queries, PlayerRepository p
                     + (ctx.Dto.Horizon is { } h && !ctx.Dto.CustomSpan ? Loc.T($" (the phase of your horizon: {h})", $" (фаза вашего горизонта: {h})") : "");
         var accuracy = await queries.AccuracyAsync("currency", ctx.From, ctx.ToOrNext, ct);
         AdvicePickDto Dto(AdvicePick p) => new(p.ItemId, p.Name, Cat(p.ItemId), p.Score, p.Headline, p.Expected ?? p.ExpectedMedian, p.Horizon,
-            live.TryGetValue(p.ItemId, out var r) ? r.PriceDiv : null, live.TryGetValue(p.ItemId, out var r2) ? r2.PriceDiv * (ctx.Dto.ExPerDiv ?? 0) : null,
+            live.TryGetValue(p.ItemId, out var r) ? r.PriceDiv : null, live.TryGetValue(p.ItemId, out var r2) ? Unit.Other(r2.PriceDiv, ctx.Dto.Rates()) : null,
             live.TryGetValue(p.ItemId, out var r3) ? r3.Vol24hDiv : 0, p.Factors.Select(f => new AdviceFactorDto(f.Name, f.Contribution, f.Text)).ToList());
-        return new TodayDto(ctx.Dto, basis, basisLeagues, plan.WealthDiv, ctx.Dto.ExPerDiv * plan.WealthDiv, plan.HoldingsCount,
+        return new TodayDto(ctx.Dto, basis, basisLeagues, plan.WealthDiv, ctx.Dto.ExPerDiv is not null ? Unit.Other(plan.WealthDiv, ctx.Dto.Rates()) : null, plan.HoldingsCount,
             holdingsRows.Count == 0 ? null : Unix(holdingsRows.Max(h => h.UpdatedAt)),
             currency.Select(Dto).ToList(),
             plan.Actions.Select(a => new TodayActionDto(a.Kind.ToString().ToLowerInvariant(), a.ItemId, a.Name, Cat(a.ItemId), a.Qty, a.PriceDiv,
@@ -309,35 +313,39 @@ public sealed partial class PlayerApi(Db db, Queries queries, PlayerRepository p
         var names = await ItemNamesAsync(ct);
         int? divId = await DivineIdAsync(ct), exId = await ExaltedIdAsync(ct), chaosId = await ChaosIdAsync(ct);
         if (divId is null || exId is null || chaosId is null || to.Index == from.Index) return null;
+        var (yard, other, third) = Unit.Roles(divId.Value, exId.Value, chaosId.Value);
 
-        List<(int league, int item, short phase, double pd, double pe, double vol, int hours, string? suspect)> rows;
+        List<(int league, int item, short phase, double pd, double pe, double vol, int hours, string? suspect, double pc)> rows;
         await using (var c = await db.OpenAsync(ct))
-            rows = (await c.QueryAsync<(int, int, short, double, double, double, int, string?)>(new CommandDefinition("""
-                SELECT v.league_id, v.item_id, v.phase, v.price_div, v.price_ex, v.vol_div, v.hours_traded, v.suspect
+            rows = (await c.QueryAsync<(int, int, short, double, double, double, int, string?, double)>(new CommandDefinition("""
+                SELECT v.league_id, v.item_id, v.phase, v.price_div, v.price_ex, v.vol_div, v.hours_traded, v.suspect, v.price_chaos
                 FROM lifecycle_value v JOIN league l ON l.id = v.league_id
                 WHERE l.hardcore = @hardcore AND v.phase IN (@f, @t)
                 """, new { hardcore, f = (short)from.Index, t = (short)to.Index }, cancellationToken: ct))).ToList();
         var leagues = rows.GroupBy(r => r.league).Select(g => (IReadOnlyDictionary<int, IReadOnlyList<PhaseValue>>)g.GroupBy(r => r.item)
-            .ToDictionary(x => x.Key, x => (IReadOnlyList<PhaseValue>)x.Select(r => new PhaseValue(r.phase, r.pd, r.pe, r.vol, r.hours, r.suspect)).ToList())).ToList();
-        var cmp = StoreOfValue.Compare(leagues, from.Index, to.Index, divId.Value, exId.Value, chaosId.Value);
+            .ToDictionary(x => x.Key, x => (IReadOnlyList<PhaseValue>)x.Select(r => new PhaseValue(r.phase, r.pd, r.pe, r.vol, r.hours, r.suspect, r.pc).InUnit()).ToList())).ToList();
+        // Prices and anchors rotate into the unit's roles, so "vs Div" in the comparison is against holding the unit, "vs Ex"
+        // against the other anchor and "vs Chaos" against the third (Divines in the Chaos view).
+        var cmp = StoreOfValue.Compare(leagues, from.Index, to.Index, yard, other, third);
 
         // Liquidity is judged on the advice league (before launch: the current league, the best proxy there is). In the
         // player's own live league, count only what is left of the usual move from today's price.
         var live = ctx.AdviceLeagueId is { } lid ? (await queries.ItemsAsync(lid, 24 * 7, ct)).ToDictionary(r => r.ItemId) : [];
         if (!ctx.Dto.Pending && live.Count > 0 && ctx.Dto.Start is { } start && from.Index == Lifecycle.PhaseOf(Math.Max(0, ctx.AgeDays)).Index)
-            cmp = StoreOfValue.AdjustForMoveSoFar(cmp, await MovedSoFarAsync(ctx.AdviceLeagueId!.Value, start, from, live, ct));
+            cmp = StoreOfValue.AdjustForMoveSoFar(cmp, await MovedSoFarAsync(ctx.AdviceLeagueId!.Value, start, from, live, ctx.Dto.UnitPerDiv, ct));
 
         var caveats = (await caveatRepo.ActiveAsync(ct)).Where(cv => cv.ItemId is not null).ToLookup(cv => cv.ItemId!.Value);
-        bool Liquid(int id) => id == divId || (live.TryGetValue(id, out var r) && r.Vol24hDiv >= ctx.Rules.MinVolDiv);
+        bool Liquid(int id) => id == yard || (live.TryGetValue(id, out var r) && r.Vol24hDiv >= ctx.Rules.MinVolDiv * ctx.Dto.UnitPerDiv);
         // An item whose history a patch made stale cannot be recommended on that history.
-        var best = StoreOfValue.Best(cmp, id => Liquid(id) && !caveats[id].Any(cv => Caveats.DropsHistory(cv.Effect)), divId.Value, ctx.Rules.MinAgree);
+        var best = StoreOfValue.Best(cmp, id => Liquid(id) && !caveats[id].Any(cv => Caveats.DropsHistory(cv.Effect)), yard, ctx.Rules.MinAgree);
         var (priors, _, _) = await PriorsAsync(hardcore, from.Index, to.Index, ct);
-        return new StoreCore(from, to, horizon, cmp, best, divId.Value, names, live, caveats, Liquid, priors);
+        return new StoreCore(from, to, horizon, cmp, best, yard, names, live, caveats, Liquid, priors);
     }
 
     /// <summary>Per item: latest price against its median price since the current phase began (or the last 24 hours,
-    /// when the phase is younger than a day), with at least <see cref="StoreOfValue.MinHoursSoFar"/> traded hours.</summary>
-    private async Task<Dictionary<int, double>> MovedSoFarAsync(int leagueId, long leagueStart, Phase phase, Dictionary<int, ItemRowDto> live, CancellationToken ct)
+    /// when the phase is younger than a day), always in Divines: the move beyond the currency's own drift, which the anchors
+    /// (left unadjusted) already carry in the Exalt view. Needs at least <see cref="StoreOfValue.MinHoursSoFar"/> traded hours.</summary>
+    private async Task<Dictionary<int, double>> MovedSoFarAsync(int leagueId, long leagueStart, Phase phase, Dictionary<int, ItemRowDto> live, double perDiv, CancellationToken ct)
     {
         var phaseStart = DateTimeOffset.FromUnixTimeSeconds(leagueStart + phase.FromDay * 86400L).UtcDateTime;
         var dayAgo = time.GetUtcNow().UtcDateTime.AddHours(-24);
@@ -348,7 +356,7 @@ public sealed partial class PlayerApi(Db db, Queries queries, PlayerRepository p
             FROM price_hour WHERE league_id = @leagueId AND hour >= @since GROUP BY item_id
             """, new { leagueId, since }, cancellationToken: ct));
         return rows.Where(r => r.hours >= StoreOfValue.MinHoursSoFar && r.med > 0 && live.TryGetValue(r.item, out var l) && l.PriceDiv > 0)
-            .ToDictionary(r => r.item, r => live[r.item].PriceDiv / r.med - 1);
+            .ToDictionary(r => r.item, r => live[r.item].PriceDiv / perDiv / r.med - 1);
     }
 
     private static string StoreSpan(StoreCore s) =>
@@ -358,18 +366,18 @@ public sealed partial class PlayerApi(Db db, Queries queries, PlayerRepository p
     {
         var divRow = s.Cmp.Rows.FirstOrDefault(r => r.ItemId == s.DivId);
         var inflation = divRow is { VsBasket: var vb } && !double.IsNaN(vb)
-            ? Loc.T($" Divines themselves usually {(vb < 0 ? "lose" : "gain")} {Math.Abs(vb):P0} of purchasing power over this span.",
-                $" Сами Divine за этот период обычно {(vb < 0 ? "теряют" : "прибавляют")} {Math.Abs(vb):P0} покупательной способности.")
+            ? Loc.T($" {Unit.Plural} themselves usually {(vb < 0 ? "lose" : "gain")} {Math.Abs(vb):P0} of purchasing power over this span.",
+                $" Сами {Unit.One} за этот период обычно {(vb < 0 ? "теряют" : "прибавляют")} {Math.Abs(vb):P0} покупательной способности.")
             : "";
         if (s.Best is not { } best || best.ItemId == s.DivId)
-            return Loc.T($"Keep wealth in Divines: nothing liquid beat holding them by more than the {StoreOfValue.SwitchCost:P1} switching cost in most past leagues ({StoreSpan(s)}).{inflation}",
-                $"Держите капитал в Divine: в большинстве прошлых лиг ничто ликвидное не обгоняло их больше, чем на стоимость перехода {StoreOfValue.SwitchCost:P1} ({StoreSpan(s)}).{inflation}");
+            return Loc.T($"Keep wealth in {Unit.Plural}: nothing liquid beat holding them by more than the {StoreOfValue.SwitchCost:P1} switching cost in most past leagues ({StoreSpan(s)}).{inflation}",
+                $"Держите капитал в {Unit.One}: в большинстве прошлых лиг ничто ликвидное не обгоняло их больше, чем на стоимость перехода {StoreOfValue.SwitchCost:P1} ({StoreSpan(s)}).{inflation}");
         var moved = best.MovedSoFar is { } m && Math.Abs(m) >= 0.05
             ? Loc.T($" It is already {m:+0%;-0%} against its typical price for this phase, so only what is left of the usual move counts.",
                 $" Он уже {m:+0%;-0%} к своей обычной цене в этой фазе, так что учитывается только остаток обычного движения.")
             : "";
-        return Loc.T($"{s.Names[best.ItemId].Name} is the safest place for wealth over {StoreSpan(s)}: it beat holding Divines in every one of {best.N} past leagues, even the worst by {StoreOfValue.WorstNet(best):+0%;-0%} after costs (expected {s.ExpectedOf(best):+0%;-0%}).{moved}{inflation} A prior from few leagues, not a forecast: spread it, at most a fifth of your wealth per item.",
-            $"{s.Names[best.ItemId].Name} — самое надёжное место для капитала на период {StoreSpan(s)}: он был лучше Divine во всех прошлых лигах ({best.N}), даже в худшей на {StoreOfValue.WorstNet(best):+0%;-0%} после издержек (ожидаемое {s.ExpectedOf(best):+0%;-0%}).{moved}{inflation} Это приор по немногим лигам, а не прогноз: распределяйте, не больше пятой части капитала в один предмет.");
+        return Loc.T($"{s.Names[best.ItemId].Name} is the safest place for wealth over {StoreSpan(s)}: it beat holding {Unit.Plural} in every one of {best.N} past leagues, even the worst by {StoreOfValue.WorstNet(best):+0%;-0%} after costs (expected {s.ExpectedOf(best):+0%;-0%}).{moved}{inflation} A prior from few leagues, not a forecast: spread it, at most a fifth of your wealth per item.",
+            $"{s.Names[best.ItemId].Name} — самое надёжное место для капитала на период {StoreSpan(s)}: он был лучше {Unit.One} во всех прошлых лигах ({best.N}), даже в худшей на {StoreOfValue.WorstNet(best):+0%;-0%} после издержек (ожидаемое {s.ExpectedOf(best):+0%;-0%}).{moved}{inflation} Это приор по немногим лигам, а не прогноз: распределяйте, не больше пятой части капитала в один предмет.");
     }
 
     public async Task<StoreDto> StoreAsync(int? user, CancellationToken ct)
@@ -430,11 +438,11 @@ public sealed partial class PlayerApi(Db db, Queries queries, PlayerRepository p
         var from = Lifecycle.Phases[fromIndex];
         var to = Lifecycle.Phases[toIndex];
         await using var c = await db.OpenAsync(ct);
-        var rows = await c.QueryAsync<(int item, double md, double lo, double hi, short n, float agree, short excluded)>(new CommandDefinition("""
-            SELECT item_id, median_div, lo_div, hi_div, n, agree, excluded FROM lifecycle_move
+        var rows = await c.QueryAsync<(int item, double md, double lo, double hi, short n, float agree, short excluded)>(new CommandDefinition($"""
+            SELECT item_id, {MoveCols()}, excluded FROM lifecycle_move
             WHERE hardcore = @hardcore AND from_phase = @f AND to_phase = @t
             """, new { hardcore, f = (short)from.Index, t = (short)to.Index }, cancellationToken: ct));
-        var divId = await DivineIdAsync(ct);
+        var divId = await YardstickIdAsync(ct);
         return (rows.ToDictionary(r => r.item, r => PriorDto.Of(r.md, r.lo, r.hi, r.n, r.agree, r.excluded, from.Label, to.Label, r.item == divId)), from.Label, to.Label);
     }
 
@@ -452,8 +460,8 @@ public sealed partial class PlayerApi(Db db, Queries queries, PlayerRepository p
             ? ctx.Dto.Horizon is null
                 ? Loc.T("No horizon ahead: no lifecycle prior.", "Горизонта впереди нет: приора по фазам нет.")
                 : Loc.T($"Horizon {ctx.Dto.Horizon} is inside the current phase: no lifecycle prior.", $"Горизонт {ctx.Dto.Horizon} внутри текущей фазы: приора по фазам нет.")
-            : Loc.T($"Expected = past leagues' median move in Div from {from} to {to}, adjusted for how many leagues agree, after the {StoreOfValue.SwitchCost:P1} round trip.",
-                $"Ожидаемое = медианное движение в Div в прошлых лигах от фазы «{from}» до «{to}» с поправкой на согласие лиг, после круга обмена {StoreOfValue.SwitchCost:P1}.");
+            : Loc.T($"Expected = past leagues' median move in {Unit.Short} from {from} to {to}, adjusted for how many leagues agree, after the {StoreOfValue.SwitchCost:P1} round trip.",
+                $"Ожидаемое = медианное движение в {Unit.Short} в прошлых лигах от фазы «{from}» до «{to}» с поправкой на согласие лиг, после круга обмена {StoreOfValue.SwitchCost:P1}.");
         return new ScreenerDto(ctx.Dto.Horizon, basis, rows);
     }
 
@@ -508,12 +516,13 @@ public sealed partial class PlayerApi(Db db, Queries queries, PlayerRepository p
         return (ex ?? fallbackExPerDiv ?? 100, chaos ?? 10);
     }
 
-    private static double ToDiv(double? value, string? ccy, double exPerDiv, double chaosPerDiv) => value is not { } v ? 0 : ccy switch
+    /// <summary>A poe.ninja value in the request's unit.</summary>
+    private static double ToUnit(double? value, string? ccy, double exPerDiv, double chaosPerDiv) => Unit.PerDiv(new Rates(exPerDiv, chaosPerDiv)) * (value is not { } v ? 0 : ccy switch
     {
         "exalted" => v / exPerDiv,
         "chaos" => v / chaosPerDiv,
         _ => v,
-    };
+    });
 
     private static (double? change7d, double[] spark) Spark(string raw)
     {
@@ -543,12 +552,12 @@ public sealed partial class PlayerApi(Db db, Queries queries, PlayerRepository p
     }
 
     private static LootEntryDto ToDto(LootEntry e, string? key) => new(
-        e.Item.Kind.ToString().ToLowerInvariant(), e.Item.ItemId, e.Item.Name, e.Item.BaseType, e.Item.Group, e.Item.ValueDiv, e.ValueEx,
+        e.Item.Kind.ToString().ToLowerInvariant(), e.Item.ItemId, e.Item.Name, e.Item.BaseType, e.Item.Group, e.Item.ValueDiv, e.ValueOther,
         e.Item.Listings, e.Item.DropLevel, e.Item.LevelRequired, e.Item.Change7d,
         e.Verdict switch { LootVerdict.SellToPlayers => "sell", LootVerdict.Keep => "keep", LootVerdict.LowValue => "low", _ => "vendor" },
         e.Suspect, e.Note, e.Item.Icon, key, null, e.Source);
 
-    private sealed record Candidates(Ctx Ctx, string PriceLeague, DateTime? AsOf, double ExPerDiv,
+    private sealed record Candidates(Ctx Ctx, string PriceLeague, DateTime? AsOf, Rates Rates,
         List<(LootCandidate c, string? key)> Uniques, List<LootCandidate> Currency, string PriceBasis);
 
     /// <summary>
@@ -577,7 +586,7 @@ public sealed partial class PlayerApi(Db db, Queries queries, PlayerRepository p
             var key = u.Type + ":" + u.ItemKey;
             var corrupted = u.ItemKey.EndsWith("|corrupted", StringComparison.Ordinal);
             return (new LootCandidate(LootKind.Unique, null, u.Name + (corrupted ? " (corrupted)" : ""),
-                u.BaseType, u.Category ?? u.Type, ToDiv(u.PrimaryValue, u.PrimaryCcy, exPerDiv, chaosPerDiv), u.ListingCount, drop, u.LevelRequired,
+                u.BaseType, u.Category ?? u.Type, ToUnit(u.PrimaryValue, u.PrimaryCcy, exPerDiv, chaosPerDiv), u.ListingCount, drop, u.LevelRequired,
                 ch7, null, null, u.Icon, key, corrupted), (string?)key);
         }).ToList();
 
@@ -588,7 +597,7 @@ public sealed partial class PlayerApi(Db db, Queries queries, PlayerRepository p
         {
             var (priors, _, to) = await PriorsAsync(priceLeagueDto.Hardcore, ctx, ct);
             var drop = await DropLevelsAsync(ct);
-            var divineId = await DivineIdAsync(ct);
+            var divineId = await YardstickIdAsync(ct);
             foreach (var r in await queries.ItemsAsync(priceLeagueDto.Id, 24 * 7, ct))
             {
                 if (r.ItemId == divineId) continue; // the numeraire itself: always keep
@@ -601,7 +610,7 @@ public sealed partial class PlayerApi(Db db, Queries queries, PlayerRepository p
         }
         var basis = Loc.T($"live {priceLeague} prices", $"текущие цены {priceLeague}")
                     + (asOf is { } a ? Loc.T($" (uniques as of {a:yyyy-MM-dd HH:mm} UTC)", $" (уникальные на {a:yyyy-MM-dd HH:mm} UTC)") : "");
-        return new(ctx, priceLeague, asOf, exPerDiv, uniques, currency, basis);
+        return new(ctx, priceLeague, asOf, new Rates(exPerDiv, chaosPerDiv), uniques, currency, basis);
     }
 
     /// <summary>Past leagues need at least this many leagues behind a same-day price.</summary>
@@ -613,24 +622,27 @@ public sealed partial class PlayerApi(Db db, Queries queries, PlayerRepository p
     {
         var phase = ctx.FromPhase;
         var hardcore = ctx.Hardcore;
-        var divineId = await DivineIdAsync(ct);
+        int? divineId = await DivineIdAsync(ct), yardId = await YardstickIdAsync(ct);
         var names = await ItemNamesAsync(ct);
         var drop = await DropLevelsAsync(ct);
         await using var c = await db.OpenAsync(ct);
-        var agg = (await c.QueryAsync<(int item, double div, double ex, short n)>(new CommandDefinition("""
-            SELECT item_id, median_div, median_ex, n FROM lifecycle_agg WHERE hardcore = @hardcore AND phase = @phase
+        var agg = (await c.QueryAsync<(int item, double div, double ex, short n, double chaos)>(new CommandDefinition("""
+            SELECT item_id, median_div, median_ex, n, median_chaos FROM lifecycle_agg WHERE hardcore = @hardcore AND phase = @phase
             """, new { hardcore, phase = (short)phase.Index }, cancellationToken: ct))).ToList();
         var exPerDiv = agg.FirstOrDefault(a => a.item == divineId).ex;
         if (exPerDiv <= 0) return null;
+        var chaosPerDiv = agg.FirstOrDefault(a => a.item == divineId).chaos;
+        if (Unit.IsChaos && chaosPerDiv <= 0) return null;
+        var rates = new Rates(exPerDiv, chaosPerDiv > 0 ? chaosPerDiv : null);
 
         var (priors, _, to) = await PriorsAsync(hardcore, ctx, ct);
         var currency = new List<LootCandidate>();
-        foreach (var a in agg.Where(a => a.n >= PastMinLeagues && a.item != divineId && a.div > 0))
+        foreach (var a in agg.Where(a => a.n >= PastMinLeagues && a.item != yardId && a.div > 0 && a.ex > 0 && (!Unit.IsChaos || a.chaos > 0)))
         {
             if (!names.TryGetValue(a.item, out var nm)) continue;
             var p = priors.GetValueOrDefault(a.item);
             double? move = p is not null && p.N >= ctx.Rules.MinLeagues && p.Agree >= ctx.Rules.MinAgree ? p.Median : null;
-            currency.Add(new LootCandidate(LootKind.Currency, a.item, nm.Name, null, nm.Category, a.div, null,
+            currency.Add(new LootCandidate(LootKind.Currency, a.item, nm.Name, null, nm.Category, Unit.IsEx ? a.ex : Unit.IsChaos ? a.chaos : a.div, null,
                 drop.GetValueOrDefault(a.item), null, null, move, ctx.Dto.Horizon ?? to, null));
         }
 
@@ -665,29 +677,30 @@ public sealed partial class PlayerApi(Db db, Queries queries, PlayerRepository p
         {
             int? lvl = levels.GetValueOrDefault((r.name.ToLowerInvariant(), r.baseType.ToLowerInvariant()));
             int? bd = baseDrop.TryGetValue(r.baseType, out var d) ? d : null;
-            return (new LootCandidate(LootKind.Unique, null, r.name, r.baseType, r.category, r.div, r.listings, bd, lvl, null, null, null, r.icon), (string?)null);
+            return (new LootCandidate(LootKind.Unique, null, r.name, r.baseType, r.category, Unit.FromDiv(r.div, rates), r.listings, bd, lvl, null, null, null, r.icon), (string?)null);
         }).ToList();
 
         var basis = Loc.T($"past leagues' typical prices at league {phase.Label} (median of {PastMinLeagues}+ leagues; Div = {exPerDiv:0} Ex then). " +
                     $"Live prices take over once {ctx.Dto.LeagueName} is {Loot.LiveAfterHours:0} hours old.",
             $"типичные цены прошлых лиг в фазе «{phase.Label}» (медиана по {PastMinLeagues}+ лигам; тогда Div = {exPerDiv:0} Ex). " +
                     $"Текущие цены заменят их, когда {ctx.Dto.LeagueName} будет {Loot.LiveAfterHours:0} ч от старта.");
-        return new(ctx, Loc.T($"past leagues, {phase.Label}", $"прошлые лиги, {phase.Label}"), null, exPerDiv, uniques, currency, basis);
+        return new(ctx, Loc.T($"past leagues, {phase.Label}", $"прошлые лиги, {phase.Label}"), null, rates, uniques, currency, basis);
     }
 
     public async Task<LootDto> LootAsync(int user, int? level, CancellationToken ct)
     {
-        var (ctx, priceLeague, asOf, exPerDiv, uniques, currency, basis) = await CandidatesAsync(user, ct);
+        var (ctx, priceLeague, asOf, rates, uniques, currency, basis) = await CandidatesAsync(user, ct);
+        var exPerDiv = rates.ExPerDiv ?? 0;
         var profile = ctx.Profile with { CharacterLevel = level ?? ctx.Profile.CharacterLevel };
         var priors = await UniquePriorsAsync(ctx, ct);
-        var u = Loot.Classify(uniques.Select(x => x.c), profile, exPerDiv).Select(e => WithPast(ToDto(e, e.Item.Key), priors)).ToList();
+        var u = Loot.Classify(uniques.Select(x => x.c), profile, rates).Select(e => WithPast(ToDto(e, e.Item.Key), priors)).ToList();
         // With a level set, exchange items are kept only when they can drop for that character; the rest (endgame
         // mechanics, higher tiers) is counted so the page can say what was left out.
         // Each exchange item also carries its Decide verdict (convert now, hold and convert later, sell whenever), the one
         // Find and Decide show for the same span and rules.
         var decide = (await DecideCoreAsync(user, ct)).Dto.Rows.Where(r => r.Kind == "currency" && r.ItemId is not null)
             .GroupBy(r => r.ItemId!.Value).ToDictionary(g => g.Key, g => g.First());
-        var cur = Loot.Classify(currency, profile, exPerDiv).Select(e => ToDto(e, null))
+        var cur = Loot.Classify(currency, profile, rates).Select(e => ToDto(e, null))
             .Select(e => e.ItemId is { } id && decide.TryGetValue(id, out var r) ? e with { Decision = r.Decision, SellAt = r.SellAt, Advice = r.Reason } : e)
             .ToList();
         var hidden = currency.Count - cur.Count;
@@ -702,7 +715,7 @@ public sealed partial class PlayerApi(Db db, Queries queries, PlayerRepository p
             return new(false, null, null, null, null, null, false, null, [],
                 Loc.T("Could not read that. In game, hover the item and press Ctrl+C, then paste here (the text starts with \"Item Class:\").",
                     "Не удалось прочитать. В игре наведите курсор на предмет, нажмите Ctrl+C и вставьте сюда (текст начинается с «Item Class:»)."));
-        var (ctx, priceLeague, _, exPerDiv, uniques, currency, _) = await CandidatesAsync(user, ct);
+        var (ctx, priceLeague, _, rates, uniques, currency, _) = await CandidatesAsync(user, ct);
         var profile = ctx.Profile with { CharacterLevel = null };
         var name = item.Name.Trim();
         if (item.Rarity.Equals("Unique", StringComparison.OrdinalIgnoreCase))
@@ -716,9 +729,9 @@ public sealed partial class PlayerApi(Db db, Queries queries, PlayerRepository p
                                                 && !x.c.Name.EndsWith("(corrupted)", StringComparison.Ordinal)).ToList();
                 if (onBase.Count > 0)
                 {
-                    var cands = Loot.Classify(onBase.Select(x => x.c), profile, exPerDiv).Select(e => ToDto(e, e.Item.Key))
+                    var cands = Loot.Classify(onBase.Select(x => x.c), profile, rates).Select(e => ToDto(e, e.Item.Key))
                         .OrderByDescending(e => e.ValueDiv).ToList();
-                    var list = string.Join(", ", cands.Take(8).Select(e => $"{e.Name} ≈ {Loot.Price(e.ValueDiv, exPerDiv)}"));
+                    var list = string.Join(", ", cands.Take(8).Select(e => $"{e.Name} ≈ {Loot.Price(e.ValueDiv, rates)}"));
                     return new(true, item.ItemClass, item.Rarity, item.Name, item.BaseType, item.StackSize, true, cands[0], cands.Skip(1).ToList(),
                         Loc.T($"Unidentified {name}: it is one of {cands.Count} unique{(cands.Count == 1 ? "" : "s")} on this base — {list}. Identify it (Scroll of Wisdom) and paste it again for its own price.",
                             $"Неопознанный {name}: это один из уникальных предметов на этой базе ({cands.Count}) — {list}. Опознайте его (Scroll of Wisdom) и вставьте снова, чтобы узнать его цену."));
@@ -726,7 +739,7 @@ public sealed partial class PlayerApi(Db db, Queries queries, PlayerRepository p
             }
             var wanted = hits.Where(x => x.c.Name.EndsWith("(corrupted)", StringComparison.Ordinal) == item.Corrupted).ToList();
             if (wanted.Count == 0) wanted = hits;
-            var entries = Loot.Classify(wanted.Select(x => x.c), profile, exPerDiv)
+            var entries = Loot.Classify(wanted.Select(x => x.c), profile, rates)
                 .Select(e => ToDto(e, e.Item.Key)).OrderByDescending(e => e.Listings ?? 0).ToList();
             if (entries.Count == 0)
                 return new(true, item.ItemClass, item.Rarity, item.Name, item.BaseType, item.StackSize, false, null, [],
@@ -749,8 +762,10 @@ public sealed partial class PlayerApi(Db db, Queries queries, PlayerRepository p
                 why += Loc.T($" Good modifier tiers (T1 = best): {string.Join("; ", read.Tiers)}.", $" Хорошие тиры свойств (T1 — лучший): {string.Join("; ", read.Tiers)}.");
             return new(true, item.ItemClass, item.Rarity, item.Name, item.BaseType, item.StackSize, false, null, [], why);
         }
-        if (string.Equals(name, Anchors.NameOf(Anchors.Divine), StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(name, Unit.Orb, StringComparison.OrdinalIgnoreCase))
             return new(true, item.ItemClass, item.Rarity, item.Name, item.BaseType, item.StackSize, true, null, [],
+                !Unit.IsDiv ? Loc.T($"{Unit.Orb}: the currency you count in. Spend it on your character or turn the spare ones into something that holds value.",
+                    $"{Unit.Orb}: валюта, в которой вы считаете. Тратьте на персонажа или меняйте лишние на то, что сохраняет стоимость.") :
                 Loc.T("Divine Orb: the main currency. Keep it; everything here is priced in Divines.", "Divine Orb: основная валюта. Оставьте её; всё здесь оценено в Divine."));
         var priced = currency.Where(c => c.ItemId is not null).Select(c => (c.ItemId!.Value, c.Name)).ToList();
         // Uncut gems: the level line picks the exchange item, never the most traded level.
@@ -761,10 +776,10 @@ public sealed partial class PlayerApi(Db db, Queries queries, PlayerRepository p
             return new(true, item.ItemClass, item.Rarity, item.Name, item.BaseType, item.StackSize, false, null, [],
                 Loc.T($"No exchange price for {name} in {priceLeague}.", $"Нет цены биржи на {name} в {priceLeague}."));
         var cand = currency.First(c => c.ItemId == match.Value.Id);
-        var entry = ToDto(Loot.Classify([cand], profile, exPerDiv)[0], null);
+        var entry = ToDto(Loot.Classify([cand], profile, rates)[0], null);
         var stack = (item.StackSize is { } st && st > 1
-            ? Loc.T($" · your stack of {st:0} ≈ {Loot.Price(cand.ValueDiv * st, exPerDiv)}", $" · ваша стопка из {st:0} ≈ {Loot.Price(cand.ValueDiv * st, exPerDiv)}")
-            : "") + FullStack(item, cand.ValueDiv, exPerDiv);
+            ? Loc.T($" · your stack of {st:0} ≈ {Loot.Price(cand.ValueDiv * st, rates)}", $" · ваша стопка из {st:0} ≈ {Loot.Price(cand.ValueDiv * st, rates)}")
+            : "") + FullStack(item, cand.ValueDiv, rates);
         return new(true, item.ItemClass, item.Rarity, item.Name, item.BaseType, item.StackSize, true, entry, [], $"{cand.Name}: {entry.Note}{stack}");
     }
 
@@ -779,24 +794,26 @@ public sealed partial class PlayerApi(Db db, Queries queries, PlayerRepository p
     public async Task<(string Text, string League)> LootFilterAsync(int user, double? minEx, CancellationToken ct, int? strictness = null,
         double? t1 = null, double? t2 = null, double? t3 = null)
     {
-        var (ctx, priceLeague, _, exPerDiv, uniques, currency, basis) = await CandidatesAsync(user, ct);
+        var (ctx, priceLeague, _, rates, uniques, currency, basis) = await CandidatesAsync(user, ct);
+        var exPerDiv = rates.ExPerDiv ?? 0;
         // The filter highlights everything valuable whatever the level: a valuable drop is never a nuisance.
         var profile = ctx.Profile with { CharacterLevel = null, LootMinEx = minEx ?? ctx.Profile.LootMinEx };
-        var entries = Loot.Classify(uniques.Select(u => u.c).Concat(currency), profile, exPerDiv);
+        var entries = Loot.Classify(uniques.Select(u => u.c).Concat(currency), profile, rates);
         var level = strictness ?? LootFilter.AutoStrictness(ctx.Profile.CharacterLevel);
         var bp = CustomBaseFilterPath is { } custom && File.Exists(custom) ? custom : Ledger.Ingest.GameData.FilterBaseSync.BasePath(config, level);
         var baseText = bp is not null ? await File.ReadAllTextAsync(bp, ct) : null;
-        return (LootFilter.Generate(entries, profile, ctx.Dto.LeagueName, time.GetUtcNow().UtcDateTime, baseText, basis, ctx.Profile.CharacterLevel, (t1, t2, t3)), priceLeague);
+        return (LootFilter.Generate(entries, profile, ctx.Dto.LeagueName, time.GetUtcNow().UtcDateTime, baseText, basis, ctx.Profile.CharacterLevel, (t1, t2, t3), Unit.PerDiv(rates)), priceLeague);
     }
 
     /// <summary>What each highlight tier would hold with these bounds: Scalpel's economy audit, before writing the filter.</summary>
     public async Task<LootFilterPreviewDto> LootFilterPreviewAsync(int user, double? minEx, double? t1, double? t2, double? t3, CancellationToken ct)
     {
-        var (ctx, priceLeague, _, exPerDiv, uniques, currency, basis) = await CandidatesAsync(user, ct);
+        var (ctx, priceLeague, _, rates, uniques, currency, basis) = await CandidatesAsync(user, ct);
+        var exPerDiv = rates.ExPerDiv ?? 0;
         var profile = ctx.Profile with { CharacterLevel = null, LootMinEx = minEx ?? ctx.Profile.LootMinEx };
-        var entries = Loot.Classify(uniques.Select(u => u.c).Concat(currency), profile, exPerDiv);
-        var tiers = LootFilter.TiersFor(ctx.Profile.CharacterLevel, (t1, t2, t3));
-        var d = LootFilter.DefaultBounds(ctx.Profile.CharacterLevel);
+        var entries = Loot.Classify(uniques.Select(u => u.c).Concat(currency), profile, rates);
+        var tiers = LootFilter.TiersFor(ctx.Profile.CharacterLevel, (t1, t2, t3), Unit.PerDiv(rates));
+        var d = LootFilter.DefaultBounds(ctx.Profile.CharacterLevel, Unit.PerDiv(rates));
         var rows = LootFilter.Preview(entries, tiers)
             .Select(x => new LootFilterTierDto(x.Tier.Name, x.Tier.MinDiv, x.Tier.Sound is not null, x.Count, x.Top)).ToList();
         return new(priceLeague, basis, exPerDiv, profile.LootMinEx, ctx.Profile.CharacterLevel, [d.T1, d.T2, d.T3], rows);
@@ -819,6 +836,7 @@ public sealed partial class PlayerApi(Db db, Queries queries, PlayerRepository p
     {
         // The log keeps horizon and factor texts in English, whatever language the caller runs in.
         using var english = Loc.Use(Loc.En);
+        using var divines = Unit.Use(Unit.Div);
         // Measured on the default profile in the live default league: the log is about the advice, not about one user.
         // Before a planned league starts, the current league's advice is still logged, so hit rates build up meanwhile.
         var ctx = await ContextForAsync(DefaultProfile with { League = null, PlannedLeagueName = null, PlannedStartUtc = null }, null, ct);
@@ -857,8 +875,8 @@ public sealed partial class PlayerApi(Db db, Queries queries, PlayerRepository p
     {
         if (UniqueSpan(ctx) is not var (from, to)) return [];
         await using var c = await db.OpenAsync(ct);
-        var rows = await c.QueryAsync<(string name, string baseType, double md, double lo, double hi, short n, float agree, short excluded)>(new CommandDefinition("""
-            SELECT s.name, s.base_type, m.median_div, m.lo_div, m.hi_div, m.n, m.agree, m.excluded
+        var rows = await c.QueryAsync<(string name, string baseType, double md, double lo, double hi, short n, float agree, short excluded)>(new CommandDefinition($"""
+            SELECT s.name, s.base_type, {MoveCols("m.")}, m.excluded
             FROM unique_lifecycle_move m JOIN scout_unique s ON s.scout_id = m.scout_id
             WHERE m.hardcore = @hc AND m.from_phase = @f AND m.to_phase = @t
             """, new { hc = ctx.Dto.League?.Hardcore ?? false, f = (short)from.Index, t = (short)to.Index }, cancellationToken: ct));
@@ -877,6 +895,7 @@ public sealed partial class PlayerApi(Db db, Queries queries, PlayerRepository p
         var priors = await UniquePriorsAsync(ctx, ct);
         var priceLeague = await PriceLeagueAsync(ctx.Dto.Pending ? null : ctx.Dto.LeagueName, ct) ?? ctx.Dto.LeagueName;
         var (exPerDiv, chaosPerDiv) = await RatesForAsync(priceLeague, ctx.Dto.ExPerDiv, ct);
+        var rates = new Rates(exPerDiv, chaosPerDiv);
         var (latest, asOf) = await LatestUniquesAsync(priceLeague, ct);
         var baseDrop = await BaseDropLevelsAsync(ct);
         await using var c = await db.OpenAsync(ct);
@@ -885,16 +904,16 @@ public sealed partial class PlayerApi(Db db, Queries queries, PlayerRepository p
             SELECT DISTINCT ON (type, item_key) type, item_key, primary_value, primary_ccy FROM ninja_item_snapshot
             WHERE league = @priceLeague AND ts <= now() - interval '23 hours' AND ts > now() - interval '30 hours'
             ORDER BY type, item_key, ts DESC
-            """, new { priceLeague }, cancellationToken: ct))).ToDictionary(x => (x.type, x.key), x => ToDiv(x.pv, x.ccy, exPerDiv, chaosPerDiv));
+            """, new { priceLeague }, cancellationToken: ct))).ToDictionary(x => (x.type, x.key), x => ToUnit(x.pv, x.ccy, exPerDiv, chaosPerDiv));
         var rows = latest.Select(u =>
         {
-            var v = ToDiv(u.PrimaryValue, u.PrimaryCcy, exPerDiv, chaosPerDiv);
+            var v = ToUnit(u.PrimaryValue, u.PrimaryCcy, exPerDiv, chaosPerDiv);
             var (ch7, spark) = Spark(u.Raw);
             double? ch24 = dayAgo.TryGetValue((u.Type, u.ItemKey), out var old) && old > 0 ? v / old - 1 : null;
-            var suspect = Loot.UniqueSuspect(u.ListingCount, v);
+            var suspect = Loot.UniqueSuspect(u.ListingCount, v, Unit.PerDiv(rates));
             int? drop = u.BaseType is not null && baseDrop.TryGetValue(u.BaseType, out var d) ? d : null;
             return new UniqueRowDto(u.Type + ":" + u.ItemKey, u.Name + (u.ItemKey.EndsWith("|corrupted", StringComparison.Ordinal) ? " (corrupted)" : ""),
-                u.BaseType, u.Category, u.Type, v, v * exPerDiv, u.ListingCount, u.LevelRequired, drop, ch24, ch7, suspect, u.Icon, spark,
+                u.BaseType, u.Category, u.Type, v, Unit.Other(v, rates), u.ListingCount, u.LevelRequired, drop, ch24, ch7, suspect, u.Icon, spark,
                 PastOf(priors, u.Name, u.BaseType));
         }).OrderByDescending(r => r.ValueDiv).ToList();
         return new UniquesDto(priceLeague, asOf is null ? null : Unix(asOf.Value), exPerDiv, rows, await UniqueAccuracyAsync(ctx, ct));
@@ -916,18 +935,19 @@ public sealed partial class PlayerApi(Db db, Queries queries, PlayerRepository p
         if (rows.Count == 0) return null;
         var name = rows[^1].name;
         var baseType = rows[^1].baseType ?? "";
-        var past = (await c.QueryAsync<(string league, DateTime start, DateTime day, double div, double ex, int listings)>(new CommandDefinition("""
-            SELECT l.name, coalesce(l.start_utc, l.first_hour), d.day, d.avg_div, d.avg_ex, d.listings
+        var past = (await c.QueryAsync<(string league, DateTime start, DateTime day, double div, double ex, int listings, double? chaos)>(new CommandDefinition("""
+            SELECT l.name, coalesce(l.start_utc, l.first_hour), d.day, d.avg_div, d.avg_ex, d.listings, d.avg_chaos
             FROM scout_unique_day d JOIN scout_unique s ON s.scout_id = d.scout_id JOIN league l ON l.id = d.league_id
             WHERE lower(s.name) = lower(@name) AND lower(s.base_type) = lower(@baseType) AND d.avg_div IS NOT NULL AND d.listings >= @min
+              AND (@chaosView = false OR d.avg_chaos IS NOT NULL)
             ORDER BY l.first_hour, d.day
-            """, new { name, baseType, min = Ledger.Ingest.Scout.ScoutSync.MinListings }, cancellationToken: ct)))
+            """, new { name, baseType, min = Ledger.Ingest.Scout.ScoutSync.MinListings, chaosView = Unit.IsChaos }, cancellationToken: ct)))
             .GroupBy(r => r.league)
-            .Select(g => new PastLeagueCurveDto(g.Key, g.Select(r => new PastPointDto(Math.Round((r.day - r.start).TotalDays + 0.5, 1), r.div, r.ex, r.listings)).ToList()))
+            .Select(g => new PastLeagueCurveDto(g.Key, g.Select(r => new PastPointDto(Math.Round((r.day - r.start).TotalDays + 0.5, 1), Unit.Rotate(r.div, r.ex, r.chaos ?? 0).Yard, Unit.Rotate(r.div, r.ex, r.chaos ?? 0).Other, r.listings)).ToList()))
             .ToList();
         var current = past.FirstOrDefault(l => l.League == priceLeague);
         return new UniqueHistoryDto(key, name, rows[^1].baseType, priceLeague,
-            rows.Select(r => new UniquePointDto(Unix(r.ts), ToDiv(r.pv, r.ccy, exPerDiv, chaosPerDiv), r.listings)).ToList(),
+            rows.Select(r => new UniquePointDto(Unix(r.ts), ToUnit(r.pv, r.ccy, exPerDiv, chaosPerDiv), r.listings)).ToList(),
             past.Where(l => l.League != priceLeague).ToList(), current);
     }
 }

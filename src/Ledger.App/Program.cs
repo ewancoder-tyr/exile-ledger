@@ -107,7 +107,10 @@ app.UseStaticFiles(new StaticFileOptions
 app.Use(async (http, next) =>
 {
     var lang = Ledger.Core.Loc.Parse(http.Request.Headers["X-Lang"].FirstOrDefault()) ?? Ledger.Core.Loc.Parse(http.Request.Query["lang"].FirstOrDefault());
-    using (Ledger.Core.Loc.Use(lang)) await next(http);
+    // The unit everything is counted and judged in (see Unit): Divines, or Exalted for a player without a Divine yet.
+    var unit = Ledger.Core.Unit.Parse(http.Request.Headers["X-Unit"].FirstOrDefault()) ?? Ledger.Core.Unit.Parse(http.Request.Query["unit"].FirstOrDefault());
+    using (Ledger.Core.Loc.Use(lang))
+    using (Ledger.Core.Unit.Use(unit)) await next(http);
 });
 
 var api = app.MapGroup("/api");
@@ -127,6 +130,8 @@ api.MapGet("/leagues/{leagueId:int}/advice", async Task<Microsoft.AspNetCore.Htt
 });
 api.MapGet("/leagues/{leagueId:int}/items", (int leagueId, Queries q, CancellationToken ct, int? maxAgeHours) =>
     q.ItemsAsync(leagueId, maxAgeHours ?? 24 * 7, ct));
+api.MapGet("/leagues/{leagueId:int}/exchange", async Task<Microsoft.AspNetCore.Http.HttpResults.Results<Microsoft.AspNetCore.Http.HttpResults.Ok<ExchangeDto>, Microsoft.AspNetCore.Http.HttpResults.NotFound>> (int leagueId, Queries q, CancellationToken ct) =>
+    await q.ExchangeAsync(leagueId, ct) is { } x ? TypedResults.Ok(x) : TypedResults.NotFound());
 api.MapGet("/leagues/{leagueId:int}/index/{name}", async Task<Microsoft.AspNetCore.Http.HttpResults.Results<Microsoft.AspNetCore.Http.HttpResults.Ok<IReadOnlyList<PointDto>>, Microsoft.AspNetCore.Http.HttpResults.NotFound>> (int leagueId, string name, Queries q, CancellationToken ct) =>
     Queries.IndexNames.Contains(name) ? TypedResults.Ok(await q.IndexAsync(leagueId, name, ct)) : TypedResults.NotFound());
 api.MapGet("/leagues/{leagueId:int}/curve/{series}", async Task<Microsoft.AspNetCore.Http.HttpResults.Results<Microsoft.AspNetCore.Http.HttpResults.Ok<CurveDto>, Microsoft.AspNetCore.Http.HttpResults.NotFound>> (int leagueId, string series, Queries q, CancellationToken ct) =>
@@ -186,7 +191,7 @@ me.MapPost("/lootfilter/install", async Task<Microsoft.AspNetCore.Http.HttpResul
 // ---- Sign-in, sessions, Telegram link, push ----
 api.MapGet("/auth/config", (Ledger.App.Owner.UserAuth auth) => new AuthConfigDto(auth.GoogleClientId, auth.Disabled));
 api.MapPost("/auth/google", async Task<Microsoft.AspNetCore.Http.HttpResults.Results<Microsoft.AspNetCore.Http.HttpResults.Ok<MeDto>, Microsoft.AspNetCore.Http.HttpResults.UnauthorizedHttpResult>> (GoogleSignInDto body, HttpContext http, Ledger.App.Owner.UserAuth auth, CancellationToken ct) =>
-    await auth.SignInAsync(http, body.Credential, body.Label, ct) is { } u ? TypedResults.Ok(new MeDto(true, u.Name, auth.Disabled, u.Lang)) : TypedResults.Unauthorized());
+    await auth.SignInAsync(http, body.Credential, body.Label, ct) is { } u ? TypedResults.Ok(new MeDto(true, u.Name, auth.Disabled, u.Lang, u.Unit)) : TypedResults.Unauthorized());
 api.MapPost("/auth/signout", async (HttpContext http, Ledger.App.Owner.UserAuth auth, CancellationToken ct) =>
 {
     await auth.SignOutAsync(http, (await auth.CurrentAsync(http, ct))?.Session, ct);
@@ -194,11 +199,17 @@ api.MapPost("/auth/signout", async (HttpContext http, Ledger.App.Owner.UserAuth 
 });
 api.MapGet("/me", async (HttpContext http, Ledger.App.Owner.UserAuth auth, CancellationToken ct) =>
     await auth.CurrentAsync(http, ct) is { } cur && await auth.UserAsync(cur.User, ct) is { } u
-        ? new MeDto(true, u.Name, auth.Disabled, u.Lang) : new MeDto(false, null, auth.Disabled, null));
+        ? new MeDto(true, u.Name, auth.Disabled, u.Lang, u.Unit) : new MeDto(false, null, auth.Disabled, null, null));
 me.MapPut("/me/lang", async Task<Microsoft.AspNetCore.Http.HttpResults.Results<Microsoft.AspNetCore.Http.HttpResults.NoContent, Microsoft.AspNetCore.Http.HttpResults.BadRequest<string>>> (LangDto body, HttpContext http, Ledger.App.Owner.UserAuth auth, CancellationToken ct) =>
 {
     if (Ledger.Core.Loc.Parse(body.Lang) is not { } lang || lang != body.Lang) return TypedResults.BadRequest("lang must be \"en\" or \"ru\"");
     await auth.SetLangAsync(http.UserId(), lang, ct);
+    return TypedResults.NoContent();
+});
+me.MapPut("/me/unit", async Task<Microsoft.AspNetCore.Http.HttpResults.Results<Microsoft.AspNetCore.Http.HttpResults.NoContent, Microsoft.AspNetCore.Http.HttpResults.BadRequest<string>>> (UnitDto body, HttpContext http, Ledger.App.Owner.UserAuth auth, CancellationToken ct) =>
+{
+    if (Ledger.Core.Unit.Parse(body.Unit) is not { } unit) return TypedResults.BadRequest("unit must be \"div\", \"ex\" or \"chaos\"");
+    await auth.SetUnitAsync(http.UserId(), unit, ct);
     return TypedResults.NoContent();
 });
 me.MapDelete("/me", async (HttpContext http, Ledger.App.Owner.UserAuth auth, CancellationToken ct) =>

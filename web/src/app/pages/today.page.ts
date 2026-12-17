@@ -15,6 +15,7 @@ import { PoedbLinkComponent } from '../shared/poedb-link.component';
 import { PageHelpComponent } from '../help/page-help.component';
 import { TermDirective } from '../help/tip';
 import { dict, plural } from '../core/i18n';
+import { O, U, YARDSTICK } from '../core/unit';
 
 const STALE_HOLDINGS_SEC = 3 * 86400;
 
@@ -40,7 +41,7 @@ const T = dict({
     actions: (n: number) => `${n} action(s), most valuable first`,
     kind: { sell: 'sell', convert: 'convert', buy: 'buy' } as Record<string, string>,
     chart: (name: string) => `${name} chart →`,
-    expectedBy: (h: string) => ` Div expected by ${h}`,
+    expectedBy: (h: string) => ` {U} expected by ${h}`,
     expected: 'Expected',
     worth: 'worth',
     burnNoActions: 'Burn mode: no actions.',
@@ -68,7 +69,7 @@ const T = dict({
     moves1: ' Expected moves are direction and rough size, not price targets: see the ',
     trackRecord: 'track record',
     unvalidated: 'unvalidated',
-    secBuy: 'Buy / invest', secSell: 'Sell now', secStore: 'Store of value', secAnchors: 'Exalted and Chaos vs Divine',
+    secBuy: 'Buy / invest', secSell: 'Sell now', secStore: 'Store of value', secAnchors: '{O1} and {T1} vs {U1}',
     anchorsRank: 'their verdicts over the span',
   },
   ru: {
@@ -92,7 +93,7 @@ const T = dict({
     actions: (n) => `${n} ${plural(n, 'действие', 'действия', 'действий')}, сначала самые ценные`,
     kind: { sell: 'продать', convert: 'обменять', buy: 'купить' },
     chart: (name) => `график ${name} →`,
-    expectedBy: (h) => ` Div ожидаемой прибыли к горизонту ${h}`,
+    expectedBy: (h) => ` {U} ожидаемой прибыли к горизонту ${h}`,
     expected: 'Ожидаемое',
     worth: 'на сумму',
     burnNoActions: 'Режим трат: без действий.',
@@ -120,7 +121,7 @@ const T = dict({
     moves1: ' Ожидаемые движения — это направление и примерный размер, а не целевые цены: см. ',
     trackRecord: 'точность прогнозов',
     unvalidated: 'не проверено',
-    secBuy: 'Купить / вложить', secSell: 'Продать сейчас', secStore: 'Хранить', secAnchors: 'Exalted и Chaos против Divine',
+    secBuy: 'Купить / вложить', secSell: 'Продать сейчас', secStore: 'Хранить', secAnchors: '{O1} и {T1} против {U1}',
     anchorsRank: 'их вердикты за период',
   },
 });
@@ -218,8 +219,8 @@ const T = dict({
       <section class="panel" data-help="today.wealth">
         <div class="wealth">
           <span class="muted" appTerm="wealth">{{ t.wealth }}</span>
-          <span class="big">{{ d.wealthDiv | price }} Div</span>
-          @if (d.wealthEx !== null) { <span class="mono muted">≈ {{ d.wealthEx | compact }} Ex</span> }
+          <span class="big">{{ d.wealthDiv | price }} {{ u }}</span>
+          @if (d.wealthEx !== null) { <span class="mono muted">≈ {{ d.wealthEx | compact }} {{ o }}</span> }
           <span class="muted">{{ t.holdings(d.holdingsCount) }}
             @if (d.holdingsUpdated !== null) { {{ t.updated(updated(d.holdingsUpdated)) }} }
           </span>
@@ -245,7 +246,7 @@ const T = dict({
               </div>
               <div class="gain" [class]="sign(a.expectedGainDiv)" [title]="band(d.accuracy)" appTerm="expectedGain">
                 {{ a.expectedGainDiv >= 0 ? '+' : '' }}{{ a.expectedGainDiv | price }}{{ t.expectedBy(a.horizon) }}
-                <span class="muted">(<span appTerm="expected">{{ t.expected }}</span> {{ a.expectedMove | pct: 0 }} · {{ a.qty | compact }} × {{ a.name }} {{ t.worth }} {{ a.valueDiv | price }} Div)</span>
+                <span class="muted">(<span appTerm="expected">{{ t.expected }}</span> {{ a.expectedMove | pct: 0 }} · {{ a.qty | compact }} × {{ a.name }} {{ t.worth }} {{ a.valueDiv | price }} {{ u }})</span>
               </div>
               @if (a.skipIf) { <div class="skip muted" appTerm="skipIf">{{ capFirst(a.skipIf) }}</div> }
               <details>
@@ -359,6 +360,8 @@ export class TodayPage {
   private readonly clock = inject(ClockService);
   protected readonly sign = signClass;
   protected readonly t = T;
+  protected readonly u = U;
+  protected readonly o = O;
   protected readonly confLabel = confLabel;
 
   private readonly view = inject(ViewService);
@@ -385,7 +388,7 @@ export class TodayPage {
       { key: 'sell', title: T.secSell, verdict: 'SellNow', rank: RANKED_BY['SellNow'], rows: top('SellNow', 5) },
       { key: 'store', title: T.secStore, verdict: 'Store', rank: RANKED_BY['Store'], rows: rows.filter((r) => r.decision === 'Store') },
       { key: 'anchors', title: T.secAnchors, verdict: null, rank: T.anchorsRank,
-        rows: byAnchorOrder(rows.filter((r) => anchor(r) && r.name !== 'Divine Orb')) },
+        rows: byAnchorOrder(rows.filter((r) => anchor(r) && r.name !== YARDSTICK)) },
     ];
   });
   protected readonly storeDto = computed(() => (this.store.hasValue() ? this.store.value() : null));

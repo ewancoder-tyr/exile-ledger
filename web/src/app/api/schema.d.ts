@@ -1892,6 +1892,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/unit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UnitDto"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": string;
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/sessions": {
         parameters: {
             query?: never;
@@ -2377,6 +2423,9 @@ export interface components {
             defaults: components["schemas"]["DecideThresholdsDto"];
             phases: components["schemas"]["PhaseDto"][];
             leaguePicked: boolean;
+            unit: string;
+            /** Format: double */
+            unitPerDiv: number;
         };
         CurveDto: {
             series: string;
@@ -3048,6 +3097,7 @@ export interface components {
             name: null | string;
             authDisabled: boolean;
             lang: null | string;
+            unit: null | string;
         };
         MilestoneDto: {
             label: string;
@@ -3525,6 +3575,9 @@ export interface components {
             exPerDiv: number;
             items: components["schemas"]["UniqueRowDto"][];
             accuracy?: null | components["schemas"]["AccuracyDto"];
+        };
+        UnitDto: {
+            unit: string;
         };
         WatchDto: {
             /** Format: int32 */

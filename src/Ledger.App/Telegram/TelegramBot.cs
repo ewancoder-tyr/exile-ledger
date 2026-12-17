@@ -71,20 +71,21 @@ public sealed class TelegramBot(
         }
     }
 
-    /// <returns>The site user this Telegram account is linked to in this chat, and that user's language; null if not linked.</returns>
-    private async Task<(int User, string Lang)?> UserOfAsync(long chat, long tgUser, CancellationToken ct)
+    /// <returns>The site user this Telegram account is linked to in this chat, and that user's language and currency; null if not linked.</returns>
+    private async Task<(int User, string Lang, string Unit)?> UserOfAsync(long chat, long tgUser, CancellationToken ct)
     {
         await using var c = await db.OpenAsync(ct);
-        var rows = (await c.QueryAsync<(int, string)>(new CommandDefinition(
-            "SELECT t.user_id, u.lang FROM telegram_link t JOIN app_user u ON u.id = t.user_id WHERE t.chat_id = @chat AND t.tg_user_id = @tgUser",
+        var rows = (await c.QueryAsync<(int, string, string)>(new CommandDefinition(
+            "SELECT t.user_id, u.lang, u.unit FROM telegram_link t JOIN app_user u ON u.id = t.user_id WHERE t.chat_id = @chat AND t.tg_user_id = @tgUser",
             new { chat, tgUser }, cancellationToken: ct))).ToList();
         return rows.Count == 0 ? null : rows[0];
     }
 
-    private async Task<string> LangOfAsync(int user, CancellationToken ct)
+    private async Task<(string Lang, string Unit)> PrefsOfAsync(int user, CancellationToken ct)
     {
         await using var c = await db.OpenAsync(ct);
-        return await c.ExecuteScalarAsync<string?>(new CommandDefinition("SELECT lang FROM app_user WHERE id = @user", new { user }, cancellationToken: ct)) ?? Loc.En;
+        return (await c.QueryAsync<(string, string)>(new CommandDefinition("SELECT lang, unit FROM app_user WHERE id = @user", new { user }, cancellationToken: ct)))
+            .DefaultIfEmpty((Loc.En, Unit.Div)).First();
     }
 
     /// <summary>Binds this Telegram account in this chat to the user; replaces whatever either side had in this chat.</summary>
@@ -100,7 +101,7 @@ public sealed class TelegramBot(
     }
 
     private static readonly HashSet<string> Commands =
-        ["/start", "/help", "/link", "/activate", "/unlink", "/brief", "/today", "/hold", "/holdings", "/level", "/loot", "/pc", "/price", "/lang"];
+        ["/start", "/help", "/link", "/activate", "/unlink", "/brief", "/today", "/hold", "/holdings", "/level", "/loot", "/pc", "/price", "/lang", "/unit"];
 
     /// <summary>
     /// Answers in the sender's language: the one stored on their site account when they are linked in this chat,
@@ -110,6 +111,7 @@ public sealed class TelegramBot(
     {
         var linked = m.From is { IsBot: false } f ? await UserOfAsync(m.Chat.Id, f.Id, ct) : null;
         using (Loc.Use(linked?.Lang ?? m.From?.LanguageCode))
+        using (Unit.Use(linked?.Unit))
             await HandleCoreAsync(http, m, linked?.User, ct);
     }
 
@@ -139,7 +141,7 @@ public sealed class TelegramBot(
                 return;
             }
             await LinkAsync(chat, from, newUser, ct);
-            using var linkedLang = Loc.Use(await LangOfAsync(newUser, ct)); // the reply in the account's language
+            using var linkedLang = Loc.Use((await PrefsOfAsync(newUser, ct)).Lang); // the reply in the account's language
             log.LogInformation("source={Source}: user {User} linked a {Kind} chat", "telegram", newUser, group ? "group" : "private");
             var who = group
                 ? Loc.T($"Linked {BotText.H(from.Display)}: your commands in this chat now use your account, and your alerts come here too. Others in the group link themselves the same way.\n\n",
@@ -188,6 +190,8 @@ public sealed class TelegramBot(
                     : BotText.PriceCheck(await player.PriceCheckAsync(user, arg, ct));
             case "/lang":
                 return await LangAsync(user, arg, ct);
+            case "/unit":
+                return await UnitAsync(user, arg, ct);
             case "/unlink":
                 await using (var c = await db.OpenAsync(ct))
                     await c.ExecuteAsync(new CommandDefinition("DELETE FROM telegram_link WHERE chat_id = @chat AND tg_user_id = @tgUser",
@@ -218,8 +222,8 @@ public sealed class TelegramBot(
         var saved = string.Join(", ", parsed.Items.Select(i => $"{BotText.H(i.Name)} {BotText.Num(i.Qty)}"));
         var unknown = parsed.Unknown.Count > 0 ? Loc.T($"\nNot recognised: {BotText.H(string.Join(", ", parsed.Unknown))}", $"\nНе распознано: {BotText.H(string.Join(", ", parsed.Unknown))}") : "";
         var h = await player.HoldingsAsync(user, ct);
-        return Loc.T($"{(replace ? "Holdings replaced" : "Updated")}: {saved}.{unknown}\nWealth now ≈ {BotText.Num(h.WealthDiv)} Div.",
-            $"{(replace ? "Запасы заменены" : "Обновлено")}: {saved}.{unknown}\nКапитал теперь ≈ {BotText.Num(h.WealthDiv)} Div.");
+        return Loc.T($"{(replace ? "Holdings replaced" : "Updated")}: {saved}.{unknown}\nWealth now ≈ {BotText.Num(h.WealthDiv)} {Unit.Short}.",
+            $"{(replace ? "Запасы заменены" : "Обновлено")}: {saved}.{unknown}\nКапитал теперь ≈ {BotText.Num(h.WealthDiv)} {Unit.Short}.");
     }
 
     /// <summary>/lang ru or /lang en: the account's language here, on push notifications and (until the browser picks
@@ -231,6 +235,18 @@ public sealed class TelegramBot(
             await c.ExecuteAsync(new CommandDefinition("UPDATE app_user SET lang = @lang WHERE id = @user", new { user, lang }, cancellationToken: ct));
         using var _ = Loc.Use(lang); // the confirmation already in the new language
         return Loc.T("Language set to English.", "Язык переключён на русский.");
+    }
+
+    /// <summary>/unit ex or /unit div: the currency this account's answers are counted and judged in, here and (until the
+    /// browser picks another) on the site.</summary>
+    private async Task<string> UnitAsync(int user, string arg, CancellationToken ct)
+    {
+        if (Unit.Parse(arg) is not { } unit)
+            return Loc.T($"Counting in {Unit.Plural}. Switch with /unit ex, /unit div or /unit chaos.", $"Всё считается в {Unit.One}. Переключить: /unit ex, /unit div или /unit chaos.");
+        await using (var c = await db.OpenAsync(ct))
+            await c.ExecuteAsync(new CommandDefinition("UPDATE app_user SET unit = @unit WHERE id = @user", new { user, unit }, cancellationToken: ct));
+        using var _ = Unit.Use(unit);
+        return Loc.T($"Prices and advice now count in {Unit.Plural}.", $"Цены и советы теперь считаются в {Unit.One}.");
     }
 
     private async Task<string> LevelAsync(int user, string arg, CancellationToken ct)
@@ -258,7 +274,9 @@ public sealed class TelegramBot(
         foreach (var userRows in rows.GroupBy(r => r.User))
         {
             var user = userRows.Key;
-            using var langScope = Loc.Use(await LangOfAsync(user, ct));
+            var prefs = await PrefsOfAsync(user, ct);
+            using var langScope = Loc.Use(prefs.Lang);
+            using var unitScope = Unit.Use(prefs.Unit);
             var ctx = await player.ContextAsync(user, ct);
             if (ctx.Dto.Pending || ctx.Profile.PlannedStartUtc is not { } planned) continue;
             var key = $"launch:{user}:{planned:yyyy-MM-dd}";

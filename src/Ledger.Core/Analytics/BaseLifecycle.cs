@@ -34,10 +34,13 @@ public static class BaseLifecycle
         _ => "All bases",
     };
 
-    /// <summary>Priors in Divines from <paramref name="fromPhase"/> to every later phase for an item class.</summary>
+    /// <summary>Priors in the current <see cref="Unit"/> from <paramref name="fromPhase"/> to every later phase for an item class.</summary>
     /// <param name="exaltedInDiv">PoE2's Exalted Orb move in Divines from the same phase, by to-phase (lifecycle_move).
     /// Without it only the direct PoE1 estimate is used.</param>
-    public static IReadOnlyDictionary<int, AssetPrior> From(string itemClass, int fromPhase, IReadOnlyDictionary<int, AssetPrior>? exaltedInDiv = null)
+    /// <param name="divineInEx">The Divine's move in the current unit, used instead when Exalted or Chaos is the unit: the PoE1
+    /// move in Divines is then the one to convert (and, in Exalted, the everyday-currency route is the direct one).</param>
+    public static IReadOnlyDictionary<int, AssetPrior> From(string itemClass, int fromPhase, IReadOnlyDictionary<int, AssetPrior>? exaltedInDiv = null,
+        IReadOnlyDictionary<int, AssetPrior>? divineInEx = null)
     {
         var group = GroupOf(itemClass);
         var moves = Moves.Where(m => m.Group == group && m.FromPhase == fromPhase).ToList();
@@ -46,6 +49,15 @@ public static class BaseLifecycle
         {
             var direct = new AssetPrior(div.Median, div.Lo, div.Hi, div.N, div.Agree);
             var chaos = moves.FirstOrDefault(m => m.InChaos && m.ToPhase == div.ToPhase);
+            if (!Unit.IsDiv)
+            {
+                var viaDivine = divineInEx?.GetValueOrDefault(div.ToPhase) is { } dx ? ViaExalted(div, dx) : null;
+                // PoE1's Chaos was its everyday currency, PoE2's Exalted is: that route applies to the Exalted unit only.
+                var everyday = chaos is null || !Unit.IsEx ? null : new AssetPrior(chaos.Median, chaos.Lo, chaos.Hi, chaos.N, chaos.Agree);
+                if (viaDivine is not null && everyday is not null) result[div.ToPhase] = Both(viaDivine, everyday);
+                else if ((viaDivine ?? everyday) is { } one) result[div.ToPhase] = one;
+                continue;
+            }
             result[div.ToPhase] = chaos is not null && exaltedInDiv?.GetValueOrDefault(div.ToPhase) is { } ex
                 ? Both(direct, ViaExalted(chaos, ex))
                 : direct;
@@ -53,7 +65,8 @@ public static class BaseLifecycle
         return result;
     }
 
-    /// <summary>The everyday-currency route: the PoE1 move in Chaos carried over to Exalted, converted with Exalted's move.</summary>
+    /// <summary>The everyday-currency route: the PoE1 move in Chaos carried over to Exalted, converted with Exalted's move
+    /// (or, in the Exalted unit, the PoE1 move in Divines converted with the Divine's).</summary>
     public static AssetPrior ViaExalted(BaseMove chaos, AssetPrior ex)
     {
         var median = (1 + chaos.Median) * (1 + ex.Median) - 1;

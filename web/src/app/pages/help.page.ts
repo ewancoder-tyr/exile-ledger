@@ -7,6 +7,7 @@ import { TOOLS } from '../help/tools';
 import { TourService } from '../help/tour';
 import { matchesAll, searchTerms } from '../core/search';
 import { RU, dict, plural } from '../core/i18n';
+import { withUnit } from '../core/unit';
 
 type Question = { q: string; page: string; look: string };
 type Decision = { signal: string; act: string; where: string };
@@ -54,8 +55,8 @@ export const DECISIONS: readonly Decision[] = dict<readonly Decision[]>({
     { signal: '"Hold, sell later" with a "Sell around" phase', act: 'Keep it. Come back in that phase and sell then.', where: 'decide' },
     { signal: '"Vendor"', act: 'Do not spend time listing it: sell it to an NPC or leave it on the floor.', where: 'loot' },
     { signal: '"Check by hand" or a "suspect" tag', act: 'Too few listings to trust: look it up on the trade site before you price it.', where: 'loot' },
-    { signal: '"Buy" in Today or Decide', act: 'Only with spare Divines, at most a fifth of your wealth in one item, and only if the market is liquid.', where: 'decide' },
-    { signal: 'Nothing beats Divines in "Where to hold"', act: 'Keep Divines. That is the default answer and usually the right one.', where: 'hold' },
+    { signal: '"Buy" in Today or Decide', act: 'Only with spare {Us}, at most a fifth of your wealth in one item, and only if the market is liquid.', where: 'decide' },
+    { signal: 'Nothing beats {Us} in "Where to hold"', act: 'Keep {Us}. That is the default answer and usually the right one.', where: 'hold' },
     { signal: 'A wide 80% band, "few checks" or "unvalidated"', act: 'Act on direction only, and in small size. The number is a rough prior.', where: 'track-record' },
     { signal: 'A "patch" tag on an item', act: 'The game changed it: its past leagues may not apply. Trust its history less.', where: 'item' },
     { signal: 'Burn mode banner on Today', act: 'You told Settings you are spending freely. Switch the objective back to get advice.', where: 'settings' },
@@ -66,8 +67,8 @@ export const DECISIONS: readonly Decision[] = dict<readonly Decision[]>({
     { signal: '«Держать, продать позже» с фазой «Продать около»', act: 'Держите. Вернитесь в этой фазе и продайте тогда.', where: 'decide' },
     { signal: '«Торговцу»', act: 'Не тратьте время на выставление: продайте NPC или оставьте на полу.', where: 'loot' },
     { signal: '«Проверить вручную» или метка «подозрительно»', act: 'Слишком мало предложений, чтобы доверять: найдите на сайте торговли, прежде чем назначать цену.', where: 'loot' },
-    { signal: '«Купить» в «Сегодня» или «Решить»', act: 'Только на свободные Divine, не больше пятой части капитала в один предмет и только на ликвидном рынке.', where: 'decide' },
-    { signal: 'В «Где хранить» ничто не лучше Divine', act: 'Держите Divine. Это ответ по умолчанию и обычно верный.', where: 'hold' },
+    { signal: '«Купить» в «Сегодня» или «Решить»', act: 'Только на свободные {U1}, не больше пятой части капитала в один предмет и только на ликвидном рынке.', where: 'decide' },
+    { signal: 'В «Где хранить» ничто не лучше {U1}', act: 'Держите {U1}. Это ответ по умолчанию и обычно верный.', where: 'hold' },
     { signal: 'Широкая полоса 80%, «мало проверок» или «не проверено»', act: 'Следуйте только направлению и малым объёмом. Число — грубый приор.', where: 'track-record' },
     { signal: 'Метка «патч» на предмете', act: 'Игра его изменила: прошлые лиги могут не подходить. Доверяйте его истории меньше.', where: 'item' },
     { signal: 'Баннер режима трат на «Сегодня»', act: 'Вы указали в Настройках, что свободно тратите. Верните прежнюю цель, чтобы снова получать советы.', where: 'settings' },
@@ -115,7 +116,7 @@ const T = dict({
     platform: 'Runs on', useFor: 'Use it for', install: 'Install', firstRun: 'First run', toolFeatures: 'Features and keys', tips: 'Tips',
     download: 'Download', question: 'Question', answer: 'Use',
     whichPageQ: 'Which page answers my question?', iWant: 'I want to know…', goTo: 'Go to', lookAt: 'Look at',
-    decisionsLead: 'What to do when the site shows you a signal. The default answer, when nothing clears the bar, is: keep Divines and play.',
+    decisionsLead: 'What to do when the site shows you a signal. The default answer, when nothing clears the bar, is: keep {Us} and play.',
     whenSee: 'When you see', doThis: 'Do this', where: 'Where',
     everyPageFirst: 'Every page, most important first', signedIn: 'signed in',
     howToSummary: (steps: number, scenarios: number) => `How to use it (${steps} steps) · ${scenarios} scenarios`,
@@ -132,7 +133,7 @@ const T = dict({
     platform: 'Работает на', useFor: 'Для чего', install: 'Установка', firstRun: 'Первый запуск', toolFeatures: 'Возможности и клавиши', tips: 'Советы',
     download: 'Скачать', question: 'Вопрос', answer: 'Что использовать',
     whichPageQ: 'Какая страница отвечает на мой вопрос?', iWant: 'Я хочу знать…', goTo: 'Куда', lookAt: 'Куда смотреть',
-    decisionsLead: 'Что делать, когда сайт показывает сигнал. Ответ по умолчанию, когда ничто не проходит порог: держите Divine и играйте.',
+    decisionsLead: 'Что делать, когда сайт показывает сигнал. Ответ по умолчанию, когда ничто не проходит порог: держите {U1} и играйте.',
     whenSee: 'Когда видите', doThis: 'Сделайте', where: 'Где',
     everyPageFirst: 'Все страницы, самые важные первыми', signedIn: 'нужен вход',
     howToSummary: (steps, scenarios) => `Как пользоваться (${steps} ${plural(steps, 'шаг', 'шага', 'шагов')}) · ${scenarios} ${plural(scenarios, 'сценарий', 'сценария', 'сценариев')}`,
@@ -291,7 +292,7 @@ const T = dict({
             <li><a routerLink="/loot">«Добыча»</a>: обновите фильтр.</li></ul></div>
           <div class="when"><h3>На каждом этапе</h3><ul>
             <li><a routerLink="/settings">Настройки</a>: уровень, следующий этап.</li>
-            <li><a routerLink="/hold">«Где хранить»</a>: всё ещё Divine?</li>
+            <li><a routerLink="/hold">«Где хранить»</a>: всё ещё {{ one }}?</li>
             <li><a routerLink="/plan">«План»</a>: что обычно приносит следующая фаза.</li></ul></div>
           <div class="when"><h3>Из любопытства</h3><ul>
             <li><a routerLink="/overview">«Обзор»</a> и <a routerLink="/market">«Рынок»</a>: что движется.</li>
@@ -309,7 +310,7 @@ const T = dict({
             <li><a routerLink="/loot">Loot</a>: regenerate the filter.</li></ul></div>
           <div class="when"><h3>At each milestone</h3><ul>
             <li><a routerLink="/settings">Settings</a>: level, next milestone.</li>
-            <li><a routerLink="/hold">Where to hold</a>: still Divines?</li>
+            <li><a routerLink="/hold">Where to hold</a>: still {{ many }}?</li>
             <li><a routerLink="/plan">Plan ahead</a>: what the next phase usually brings.</li></ul></div>
           <div class="when"><h3>When curious</h3><ul>
             <li><a routerLink="/overview">Overview</a> and <a routerLink="/market">Market</a>: what is moving.</li>
@@ -510,7 +511,7 @@ const T = dict({
             целевая цена. <a routerLink="/track-record">«Точность»</a> показывает, насколько широки полосы.</li>
           <li>1.0 бесплатна, с новой аудиторией игроков. Прошлые кривые — отправная точка, а не прогноз.</li>
           <li>Цены уникальных предметов — запрашиваемые цены из объявлений, а не сделки. Рассчитывайте продать чуть дешевле.</li>
-          <li>Распределяйте капитал: не больше пятой части в один предмет. Когда ничто не проходит порог, ответ — держать Divine.</li>
+          <li>Распределяйте капитал: не больше пятой части в один предмет. Когда ничто не проходит порог, ответ — держать {{ one }}.</li>
         </ul>
       } @else {
         <ul>
@@ -520,7 +521,7 @@ const T = dict({
             price target. The <a routerLink="/track-record">Track record</a> shows how wide the bands are.</li>
           <li>1.0 is free-to-play with a new player base. Past curves are a starting point, not a forecast.</li>
           <li>Unique prices are asking prices from listings, not sales. Expect to sell a little under them.</li>
-          <li>Spread your wealth: at most a fifth in any one item. When nothing clears the bar, keeping Divines is the answer.</li>
+          <li>Spread your wealth: at most a fifth in any one item. When nothing clears the bar, keeping {{ many }} is the answer.</li>
         </ul>
       }
     </section>
@@ -543,6 +544,8 @@ export class HelpPage {
   private readonly tours = inject(TourService);
   protected readonly t = T;
   protected readonly ru = RU;
+  protected readonly one = withUnit('{U1}');
+  protected readonly many = withUnit('{Us}');
   protected readonly groups = GROUPS;
   protected readonly questions = QUESTIONS;
   protected readonly decisions = DECISIONS;

@@ -14,6 +14,7 @@ import { TermDirective } from '../help/tip';
 import { LeagueService } from '../core/league.service';
 import { verdictCls, verdictTerm } from './decide.page';
 import { dict, tr } from '../core/i18n';
+import { O, U } from '../core/unit';
 
 const STASH_AI_PROMPT_EN = `I'm sending screenshots of my Path of Exile 2 stash tabs (currency tab and other tabs). Read every item you can see and output a list for import.
 
@@ -49,7 +50,7 @@ const T = dict({
     holdings: 'Holdings',
     oldest: (t: string) => `oldest entry ${t}`,
     empty: 'No holdings yet. Paste or add some below.',
-    item: 'Item', category: 'Category', qty: 'Qty', price: 'Price (Div)', value: 'Value (Div)',
+    item: 'Item', category: 'Category', qty: 'Qty', price: 'Price ({U})', value: 'Value ({U})',
     verdictTip: 'From Decide, with the shared span and rules: hover a verdict for the reason', verdict: 'Verdict',
     expectedTip: 'The shared headline: the same Expected Decide and every other page show for this item over the span', expected: 'Expected',
     qtyOf: (n: string) => 'Quantity of ' + n,
@@ -84,7 +85,7 @@ const T = dict({
     holdings: 'Запасы',
     oldest: (t) => `самая старая запись ${t}`,
     empty: 'Запасов пока нет. Вставьте или добавьте их ниже.',
-    item: 'Предмет', category: 'Категория', qty: 'Кол-во', price: 'Цена (Div)', value: 'Стоимость (Div)',
+    item: 'Предмет', category: 'Категория', qty: 'Кол-во', price: 'Цена ({U})', value: 'Стоимость ({U})',
     verdictTip: 'Из «Решить», с общим периодом и правилами: наведите на вердикт, чтобы увидеть причину', verdict: 'Вердикт',
     expectedTip: 'Общее главное число: то же Ожидаемое, что «Решить» и все остальные страницы показывают для этого предмета за период', expected: 'Ожидаемое',
     qtyOf: (n) => 'Количество: ' + n,
@@ -162,8 +163,8 @@ const T = dict({
         <h2>{{ t.holdings }}</h2>
         @if (h(); as d) {
           <div class="totals" data-help="stash.totals">
-            <span class="big" appTerm="wealth">{{ d.wealthDiv | price }} Div</span>
-            @if (d.wealthEx !== null) { <span class="mono muted">≈ {{ d.wealthEx | compact }} Ex</span> }
+            <span class="big" appTerm="wealth">{{ d.wealthDiv | price }} {{ u }}</span>
+            @if (d.wealthEx !== null) { <span class="mono muted">≈ {{ d.wealthEx | compact }} {{ o }}</span> }
             @if (d.oldestUpdate !== null) { <span class="muted" appTerm="oldestEntry">{{ t.oldest(time(d.oldestUpdate)) }}</span> }
           </div>
         }
@@ -280,6 +281,8 @@ export class StashPage {
   protected readonly sign = signClass;
   protected readonly term = verdictTerm;
   protected readonly t = T;
+  protected readonly u = U;
+  protected readonly o = O;
 
   /** Decide's verdict per held exchange item (the shared span and rules); a failure only leaves the column empty. */
   private readonly view = inject(ViewService);

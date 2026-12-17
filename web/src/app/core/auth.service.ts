@@ -9,7 +9,7 @@ const T = dict({
   ru: { notConfigured: 'Вход не настроен на этом сервере', notConfirmed: 'Google не подтвердил вход. Попробуйте ещё раз.' },
 });
 
-const SIGNED_OUT: MeDto = { signedIn: false, name: null, authDisabled: false, lang: null };
+const SIGNED_OUT: MeDto = { signedIn: false, name: null, authDisabled: false, lang: null, unit: null };
 
 /**
  * Who is signed in, from /api/me and /api/auth/config, loaded once at startup. The session itself is an HttpOnly

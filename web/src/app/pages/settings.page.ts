@@ -10,15 +10,16 @@ import { TermDirective } from '../help/tip';
 import { LoadStateComponent } from '../shared/load-state.component';
 import { AccountSection, PushSection, TelegramSection } from './account.sections';
 import { dict } from '../core/i18n';
+import { IN_DIV, U } from '../core/unit';
 
 const OBJECTIVES: readonly { value: Objective; label: string; help: string }[] = dict<readonly { value: Objective; label: string; help: string }[]>({
   en: [
-    { value: 'accumulate', label: 'accumulate', help: 'grow your wealth in Divine Orbs: sell what is likely to fall, buy what is likely to rise' },
+    { value: 'accumulate', label: 'accumulate', help: 'grow your wealth in {U1} Orbs: sell what is likely to fall, buy what is likely to rise' },
     { value: 'preserve', label: 'preserve', help: 'keep what you have: only conversions and sells that protect value, no speculative buys' },
     { value: 'burn', label: 'burn', help: 'spend freely on your character: no trading suggestions at all' },
   ],
   ru: [
-    { value: 'accumulate', label: 'накопление', help: 'растить капитал в Divine Orb: продавать то, что скорее упадёт, покупать то, что скорее вырастет' },
+    { value: 'accumulate', label: 'накопление', help: 'растить капитал в {U1} Orb: продавать то, что скорее упадёт, покупать то, что скорее вырастет' },
     { value: 'preserve', label: 'сохранение', help: 'сберечь то, что есть: только обмены и продажи, защищающие стоимость, без спекулятивных покупок' },
     { value: 'burn', label: 'трата', help: 'свободно тратить на персонажа: никаких торговых советов' },
   ],
@@ -64,7 +65,7 @@ const T = dict({
     sellBarHelp: 'The one sell bar of the site: a drop is worth selling to players when it is worth at least this many Exalted Orbs. Decide vendors what is below it, Loot lists what is above it, the loot filter highlights from it.',
     rules: 'Rules',
     rulesHelp: 'The thresholds every verdict, list and Focus filter uses: one set for the whole site, Today and the Telegram bot. The context bar\'s "Rules" edits the same values.',
-    divPerDay: 'Div/day',
+    divPerDay: (u: string) => `${u}/day`,
     leaguesUnit: 'leagues',
     dflt: 'default',
     saving: 'saving…',
@@ -113,7 +114,7 @@ const T = dict({
     sellBarHelp: 'Единый порог продажи на сайте: дроп стоит продавать игрокам, если он стоит не меньше стольких Exalted Orb. «Решить» отправляет торговцу то, что ниже, «Добыча» выставляет то, что выше, фильтр добычи подсвечивает от него.',
     rules: 'Правила',
     rulesHelp: 'Пороги, которые используют все вердикты, списки и фильтр «Фокус»: один набор на весь сайт, «Сегодня» и Telegram-бот. «Правила» в панели контекста меняют те же значения.',
-    divPerDay: 'Div/день',
+    divPerDay: (u) => `${u}/день`,
     leaguesUnit: 'лиг',
     dflt: 'по умолчанию',
     saving: 'сохранение…',
@@ -254,9 +255,9 @@ const T = dict({
               <label [for]="'rule-' + r.key" [appTerm]="r.term">{{ r.label }}</label>
               <div class="field">
                 <div>
-                  <input [id]="'rule-' + r.key" type="number" [min]="r.pct ? r.min * 100 : r.min" [max]="r.pct ? r.max * 100 : r.max"
+                  <input [id]="'rule-' + r.key" type="number" [min]="r.pct ? r.min * 100 : r.min" [max]="r.pct ? r.max * 100 : r.key === 'minVolDiv' ? r.max * view.perDiv() : r.max"
                     [step]="r.pct ? r.step * 100 : r.step" [value]="ruleInput(r.key)" (input)="setRule(r.key, $event)" />
-                  <span class="muted"> {{ r.pct ? '%' : r.key === 'minVolDiv' ? t.divPerDay : t.leaguesUnit }} · {{ t.dflt }} {{ text(r.key, defaults[r.key]) }}</span>
+                  <span class="muted"> {{ r.pct ? '%' : r.key === 'minVolDiv' ? t.divPerDay(volUnit()) : t.leaguesUnit }} · {{ t.dflt }} {{ text(r.key, defaults[r.key], volUnit() === unit ? view.perDiv() : undefined) }}</span>
                 </div>
                 <span class="help">{{ r.tip }}</span>
               </div>
@@ -288,21 +289,24 @@ export class SettingsPage {
   protected readonly time = (t: number) => fmtTime(t);
 
   protected readonly profile = resource({ loader: ({ abortSignal }) => this.api.profile(abortSignal) });
-  private readonly view = inject(ViewService);
+  protected readonly view = inject(ViewService);
   protected readonly text = ruleText;
   /** The rule fields (the sell bar has its own field above). Shares in the API are fractions; the inputs show percent. */
   protected readonly ruleFields = RULES.filter((r) => r.key !== 'minSellEx').map((r) => ({ ...r, key: r.key as keyof RulesDto,
     pct: r.key === 'minAgree' || r.key === 'holdMove' || r.key === 'fallMove' }));
   protected readonly defaults: RulesDto = { minLeagues: 3, minAgree: 0.6, holdMove: 0.15, fallMove: 0.15, minVolDiv: 20 };
   private rules(): RulesDto { return this.draft()?.rules ?? this.view.defaults() ?? this.defaults; }
+  protected readonly unit = U;
+  /** The liquidity line is stored in Div; shown and typed in the site's unit once today's rate is known. */
+  protected readonly volUnit = computed(() => (!IN_DIV && this.view.perDiv() === 1 ? 'Div' : U));
   protected ruleInput(key: keyof RulesDto): number {
     const v = this.rules()[key];
-    return key === 'minAgree' || key === 'holdMove' || key === 'fallMove' ? Math.round(v * 100) : v;
+    return key === 'minAgree' || key === 'holdMove' || key === 'fallMove' ? Math.round(v * 100) : key === 'minVolDiv' && !IN_DIV ? Math.round(v * this.view.perDiv()) : v;
   }
   protected setRule(key: keyof RulesDto, e: Event): void {
     const n = this.numv(e);
     if (n === null || n < 0) return;
-    const v = key === 'minAgree' || key === 'holdMove' || key === 'fallMove' ? n / 100 : key === 'minLeagues' ? Math.max(1, Math.trunc(n)) : n;
+    const v = key === 'minAgree' || key === 'holdMove' || key === 'fallMove' ? n / 100 : key === 'minLeagues' ? Math.max(1, Math.trunc(n)) : key === 'minVolDiv' ? n / this.view.perDiv() : n;
     this.set('rules', { ...this.rules(), [key]: v });
   }
   private readonly loaded = computed(() => (this.profile.hasValue() ? this.profile.value() : null));

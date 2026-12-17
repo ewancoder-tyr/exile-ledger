@@ -6,7 +6,7 @@
   },
   "servers": [
     {
-      "url": "http://127.0.0.1:42409/"
+      "url": "http://127.0.0.1:35731/"
     }
   ],
   "paths": {
@@ -1566,6 +1566,38 @@
         }
       }
     },
+    "/api/me/unit": {
+      "put": {
+        "tags": [
+          "Ledger.App"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UnitDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/me/sessions": {
       "get": {
         "tags": [
@@ -2416,7 +2448,9 @@
           "thresholds",
           "defaults",
           "phases",
-          "leaguePicked"
+          "leaguePicked",
+          "unit",
+          "unitPerDiv"
         ],
         "type": "object",
         "properties": {
@@ -2522,6 +2556,13 @@
           },
           "leaguePicked": {
             "type": "boolean"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "unitPerDiv": {
+            "type": "number",
+            "format": "double"
           }
         }
       },
@@ -5208,7 +5249,8 @@
           "signedIn",
           "name",
           "authDisabled",
-          "lang"
+          "lang",
+          "unit"
         ],
         "type": "object",
         "properties": {
@@ -5225,6 +5267,12 @@
             "type": "boolean"
           },
           "lang": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unit": {
             "type": [
               "null",
               "string"
@@ -6978,6 +7026,17 @@
                 "$ref": "#/components/schemas/AccuracyDto"
               }
             ]
+          }
+        }
+      },
+      "UnitDto": {
+        "required": [
+          "unit"
+        ],
+        "type": "object",
+        "properties": {
+          "unit": {
+            "type": "string"
           }
         }
       },

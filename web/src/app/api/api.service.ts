@@ -53,6 +53,9 @@ export class ApiService {
   advice(leagueId: number, mode: AdviceMode, signal?: AbortSignal) {
     return this.get('/api/leagues/{leagueId}/advice', { path: { leagueId }, query: { mode } }, signal);
   }
+  exchange(leagueId: number, signal?: AbortSignal) {
+    return this.get('/api/leagues/{leagueId}/exchange', { path: { leagueId } }, signal);
+  }
   items(leagueId: number, signal?: AbortSignal) {
     return this.get('/api/leagues/{leagueId}/items', { path: { leagueId } }, signal);
   }

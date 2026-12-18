@@ -15,6 +15,7 @@ import { PoedbLinkComponent } from '../shared/poedb-link.component';
 import { PageHelpComponent } from '../help/page-help.component';
 import { TermDirective } from '../help/tip';
 import { dict, plural } from '../core/i18n';
+import { PriceTipDirective } from '../shared/price-tip.directive';
 import { O, U, YARDSTICK } from '../core/unit';
 
 const STALE_HOLDINGS_SEC = 3 * 86400;
@@ -129,7 +130,7 @@ const T = dict({
 @Component({
   selector: 'app-today-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, AccuracyNoteComponent, LoadStateComponent, PoedbLinkComponent, PageHelpComponent, TermDirective, ...FORMAT_PIPES],
+  imports: [PriceTipDirective, RouterLink, AccuracyNoteComponent, LoadStateComponent, PoedbLinkComponent, PageHelpComponent, TermDirective, ...FORMAT_PIPES],
   styles: `
     .status { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; }
     .status .league { font-size: 1rem; font-weight: 600; }
@@ -219,7 +220,7 @@ const T = dict({
       <section class="panel" data-help="today.wealth">
         <div class="wealth">
           <span class="muted" appTerm="wealth">{{ t.wealth }}</span>
-          <span class="big">{{ d.wealthDiv | price }} {{ u }}</span>
+          <span class="big" [appPrice]="d.wealthDiv">{{ d.wealthDiv | price }} {{ u }}</span>
           @if (d.wealthEx !== null) { <span class="mono muted">≈ {{ d.wealthEx | compact }} {{ o }}</span> }
           <span class="muted">{{ t.holdings(d.holdingsCount) }}
             @if (d.holdingsUpdated !== null) { {{ t.updated(updated(d.holdingsUpdated)) }} }

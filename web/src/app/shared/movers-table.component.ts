@@ -8,6 +8,7 @@ import { TermDirective } from '../help/tip';
 import { PoedbLinkComponent } from './poedb-link.component';
 import { SparklineComponent } from './sparkline.component';
 import { dict } from '../core/i18n';
+import { PriceTipDirective } from './price-tip.directive';
 import { O, U } from '../core/unit';
 
 const T = dict({
@@ -37,7 +38,7 @@ const T = dict({
 @Component({
   selector: 'app-movers-table',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, PoedbLinkComponent, SparklineComponent, TermDirective, ...FORMAT_PIPES],
+  imports: [PriceTipDirective, RouterLink, PoedbLinkComponent, SparklineComponent, TermDirective, ...FORMAT_PIPES],
   template: `
     <div class="table-wrap">
     <table class="grid compact">
@@ -48,8 +49,8 @@ const T = dict({
         @for (r of rows(); track r.itemId) {
           <tr>
             <td class="name"><app-poedb-link class="end" [name]="r.name" /><a [routerLink]="['/item', r.itemId]" [queryParams]="view.q()">{{ r.name }}</a></td>
-            <td class="num">{{ r.priceDiv | price }}</td>
-            <td class="num">{{ r.priceEx | price }}</td>
+            <td class="num" [appPrice]="r.priceDiv">{{ r.priceDiv | price }}</td>
+            <td class="num" [appPrice]="r.priceEx" priceIn="other">{{ r.priceEx | price }}</td>
             <td class="num" [class]="sign(r.change)" [title]="r.pricedInEx ? t.inEx : t.inDiv">{{ r.change | pct }}</td>
             <td class="num" [title]="t.hours(r.hoursTraded)">{{ r.volDiv | compact }}</td>
             <td><app-spark [values]="r.spark" [width]="60" /></td>

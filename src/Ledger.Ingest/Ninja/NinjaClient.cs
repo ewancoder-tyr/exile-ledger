@@ -230,7 +230,7 @@ public sealed class NinjaNameMapper(NinjaClient client, Db db, ILogger<NinjaName
             if (!ambiguous.Contains(leaf) && byLeaf.TryGetValue(leaf, out var n))
             {
                 await c.ExecuteAsync("UPDATE item SET name = CASE WHEN item_class IS NULL THEN @name ELSE name END, ninja_id = @nid, image_url = @img, mapped = true, tags = tags || jsonb_build_object('ninja_category', @cat::text) WHERE id = @id",
-                    new { id, name = n.Name, nid = n.Id, img = n.Image is null ? null : "https://web.poecdn.com" + "/" + n.Image.TrimStart('/'), cat = n.Category });
+                    new { id, name = n.Name, nid = n.Id, img = ImageUrl(n.Image), cat = n.Category });
                 mapped++;
             }
             else unmapped++;
@@ -241,4 +241,8 @@ public sealed class NinjaNameMapper(NinjaClient client, Db db, ILogger<NinjaName
             "ninja", leagues.Count, byLeaf.Count, mapped, unmapped);
         return (mapped, unmapped);
     }
+
+    /// <summary>poe.ninja gives either a CDN path or, for PoE2, a full URL (assets.poe.ninja): only a path gets the CDN host.</summary>
+    public static string? ImageUrl(string? image) =>
+        image is null ? null : Uri.TryCreate(image, UriKind.Absolute, out var u) && u.Scheme is "http" or "https" ? image : "https://web.poecdn.com/" + image.TrimStart('/');
 }

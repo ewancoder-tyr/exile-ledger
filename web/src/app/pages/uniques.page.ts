@@ -22,6 +22,7 @@ import { PageHelpComponent } from '../help/page-help.component';
 import { TermDirective } from '../help/tip';
 import { VERDICTS } from './decide.page';
 import { dict } from '../core/i18n';
+import { PriceTipDirective } from '../shared/price-tip.directive';
 import { O, U } from '../core/unit';
 
 const T = dict({
@@ -316,7 +317,7 @@ function browserStorage(): Storage | null {
 @Component({
   selector: 'app-uniques-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AccuracyBadgeComponent, ChartComponent, FocusNoteComponent, ItemTrackComponent, LeagueOverlayChartComponent, LoadStateComponent, PageHelpComponent, PoedbLinkComponent, RouterLink, SparklineComponent, TermDirective, ...FORMAT_PIPES],
+  imports: [PriceTipDirective, AccuracyBadgeComponent, ChartComponent, FocusNoteComponent, ItemTrackComponent, LeagueOverlayChartComponent, LoadStateComponent, PageHelpComponent, PoedbLinkComponent, RouterLink, SparklineComponent, TermDirective, ...FORMAT_PIPES],
   styles: `
     .hist-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
     .tabs { display: inline-flex; gap: 6px; }
@@ -426,8 +427,8 @@ function browserStorage(): Storage | null {
                 </div>
               </div>
               <div class="kv">
-                <div><span class="k">{{ t.value }}</span><span class="v">{{ s.valueDiv | price }} {{ u }}</span></div>
-                <div><span class="k">{{ t.inEx }}</span><span class="v">{{ s.valueEx | price }}</span></div>
+                <div><span class="k">{{ t.value }}</span><span class="v" [appPrice]="s.valueDiv">{{ s.valueDiv | price }} {{ u }}</span></div>
+                <div><span class="k">{{ t.inEx }}</span><span class="v" [appPrice]="s.valueEx" priceIn="other">{{ s.valueEx | price }}</span></div>
                 <div><span class="k" appTerm="listings">{{ t.listed }}</span><span class="v">{{ s.listings | int }}</span></div>
                 <div><span class="k" appTerm="levelReq">{{ t.levelReq }}</span><span class="v">{{ s.levelRequired ?? '—' }}</span></div>
                 <div><span class="k" appTerm="dropLevel">{{ t.dropLevel }}</span><span class="v">{{ s.dropLevel ?? '—' }}</span></div>
@@ -518,8 +519,8 @@ function browserStorage(): Storage | null {
                       @case ('baseType') { <td class="muted">{{ r.baseType ?? '—' }}</td> }
                       @case ('category') { <td class="muted">{{ categoryLabel(r.category) }}</td> }
                       @case ('type') { <td class="muted">{{ typeLabel(r.type) }}</td> }
-                      @case ('valueDiv') { <td class="num">{{ r.valueDiv | price }}</td> }
-                      @case ('valueEx') { <td class="num">{{ r.valueEx | price }}</td> }
+                      @case ('valueDiv') { <td class="num" [appPrice]="r.valueDiv">{{ r.valueDiv | price }}</td> }
+                      @case ('valueEx') { <td class="num" [appPrice]="r.valueEx" priceIn="other">{{ r.valueEx | price }}</td> }
                       @case ('listings') { <td class="num">{{ r.listings | int }}</td> }
                       @case ('levelRequired') { <td class="num">{{ r.levelRequired ?? '—' }}</td> }
                       @case ('dropLevel') { <td class="num">{{ r.dropLevel ?? '—' }}</td> }

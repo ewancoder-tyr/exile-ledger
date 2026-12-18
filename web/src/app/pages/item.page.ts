@@ -16,6 +16,7 @@ import { PageHelpComponent } from '../help/page-help.component';
 import { TermDirective } from '../help/tip';
 import { VERDICTS } from './decide.page';
 import { dict, plural } from '../core/i18n';
+import { PriceTipDirective } from '../shared/price-tip.directive';
 import { O, OTHER, U, parseUnit } from '../core/unit';
 
 const T = dict({
@@ -209,7 +210,7 @@ const INTERVAL_SEC: Record<Interval, number> = { '1h': 3600, '4h': 4 * 3600, '1d
 @Component({
   selector: 'app-item-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ChartComponent, DataAgeComponent, ItemTrackComponent, LeagueOverlayChartComponent, LoadStateComponent, PageHelpComponent, PoedbLinkComponent, RouterLink, TermDirective, ...FORMAT_PIPES],
+  imports: [PriceTipDirective, ChartComponent, DataAgeComponent, ItemTrackComponent, LeagueOverlayChartComponent, LoadStateComponent, PageHelpComponent, PoedbLinkComponent, RouterLink, TermDirective, ...FORMAT_PIPES],
   styles: `
     td.suspect { background: repeating-linear-gradient(135deg, transparent 0 4px, var(--hatch) 4px 8px); color: var(--muted); cursor: help; }
     span.suspect { background: repeating-linear-gradient(135deg, transparent 0 4px, var(--hatch) 4px 8px); }
@@ -267,8 +268,8 @@ const INTERVAL_SEC: Record<Interval, number> = { '1h': 3600, '4h': 4 * 3600, '1d
         </section>
       }
       <div class="panel kv" data-help="item.stats">
-        <div><span class="k" appTerm="div">{{ t.priceDiv }}</span><span class="v">{{ r.priceDiv | price }}</span></div>
-        <div><span class="k" [appTerm]="otherTerm">{{ t.priceEx }}</span><span class="v">{{ r.priceEx | price }}</span></div>
+        <div><span class="k" appTerm="div">{{ t.priceDiv }}</span><span class="v" [appPrice]="r.priceDiv">{{ r.priceDiv | price }}</span></div>
+        <div><span class="k" [appTerm]="otherTerm">{{ t.priceEx }}</span><span class="v" [appPrice]="r.priceEx" priceIn="other">{{ r.priceEx | price }}</span></div>
         <div><span class="k" appTerm="chg">1h</span><span class="v" [class]="sign(r.chg1h)">{{ r.chg1h | pct }}</span></div>
         <div><span class="k" appTerm="chg">24h</span><span class="v" [class]="sign(r.chg24h)">{{ r.chg24h | pct }}</span></div>
         <div><span class="k" appTerm="chg">7d</span><span class="v" [class]="sign(r.chg7d)">{{ r.chg7d | pct }}</span></div>

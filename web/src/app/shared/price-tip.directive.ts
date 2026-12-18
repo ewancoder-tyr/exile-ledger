@@ -2,7 +2,7 @@ import { Directive, computed, inject, input } from '@angular/core';
 import { fmtPrice, isNum } from '../core/format';
 import { dict } from '../core/i18n';
 import { OTHER, THIRD, UNIT, type UnitCode, inAllUnits, shortOf } from '../core/unit';
-import { ViewService } from '../core/view.service';
+import { RatesService } from '../core/rates.service';
 
 const T = dict({
   en: { same: 'The same in all three:' },
@@ -33,11 +33,11 @@ export class PriceTipDirective {
   readonly appPrice = input<number | null | undefined>();
   readonly priceIn = input<UnitCode | 'other' | 'third'>(UNIT);
   readonly priceNote = input<string | null | undefined>();
-  private readonly view = inject(ViewService);
+  private readonly rates = inject(RatesService).rates;
   protected readonly title = computed(() => {
     const p = this.priceIn();
     const from: UnitCode = p === 'other' ? OTHER : p === 'third' ? THIRD : p;
-    const line = allUnitsText(this.appPrice(), from, this.view.rates());
+    const line = allUnitsText(this.appPrice(), from, this.rates());
     const note = this.priceNote();
     return [note, line].filter((s) => !!s).join('\n') || null;
   });

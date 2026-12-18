@@ -280,6 +280,35 @@ Exalted Orbs.
 - **Texts** use placeholders filled by `dict`: `{U}` Div/Ex, `{O}` the other, `{Us}` Divines/Exalts, `{U1}` Divine/Exalted,
   `{O1}` the other. In C#: `Unit.Short`, `Unit.Plural`, `Unit.One`.
 
+### Counting in Chaos (2026-12-18)
+
+The unit switch has a third position, **Chaos**, built the same way as Ex: a yardstick, not a relabelling.
+
+- **Roles.** Each unit gives the anchors roles (yardstick, other, third): Div (Div, Ex, Chaos), Ex (Ex, Div, Chaos), Chaos
+  (Chaos, Ex, Div). `Unit.Roles` / `Unit.Rotate` and `PhaseValue.InUnit()` rotate stored values into those roles, so every
+  rule written for Divines runs unchanged. API: "…Div" = yardstick, "…Ex" = other, "…Chaos" (Where to hold, long term) = third.
+  `context.chaosPerDiv` joins `exPerDiv`; core code takes a `Rates` (Ex and Chaos per Divine) wherever it converts.
+- **Stored** (migrations 0021–0022): `lifecycle_value.price_chaos`, `lifecycle_agg.median_chaos`, `lifecycle_move` and
+  `unique_lifecycle_move` `median/lo/hi/agree_chaos`, `scout_unique_day.avg_chaos`, `item_latest.signals_chaos`, index
+  `volume_chaos`, and a `chaos` set in the backtest and long-term tables. The derive worker rebuilds the lifecycle when Chaos
+  prices are missing, and the backtest reruns when its `chaos` rows are.
+- **Live rows** in Chaos: Div changes divided by the Chaos Orb's own Div change; the Divine moves by the inverse of the Chaos
+  Orb's; the Chaos Orb itself (constant in Chaos) is shown in Exalted. RSI/z come from `signals_chaos`.
+- **Verdicts.** Like Exalted, Chaos is "the currency you count in", not a store. Early in a league Chaos usually gains buying
+  power (+38% from day 3–7 to 7–14 in past leagues, 2026-12-18), so the Chaos view says "convert into Chaos" more often; it
+  also swings 20–40% a day, so its verdicts change more often. Today's bars: buys from 10 Chaos, actions gaining 0.1 Chaos.
+- **Every price in all three.** Hovering a price (`[appPrice]`, `shared/price-tip.directive.ts`) shows it in Div, Ex and
+  Chaos at today's rates.
+
+### Currency Exchange page (2026-12-18)
+
+`/exchange` (`GET /api/leagues/{id}/exchange`): every item traded in the last 3 days priced in Div, Ex and Chaos at once
+(`…InDiv/InEx/InChaos`: real currencies, not the unit's roles), each with its 24h and 7d change in that same currency, the
+in-game ratio when paying in Exalted ("4.3 per Ex" / "1.7 Ex each"), traded value (unit) and the pair it trades against most
+(24h share of units). The anchors are priced from the header rates (`div_ex`, `chaos_div`, `chaos_ex`), and cross changes use
+those rates' changes, so the table agrees with the header. Defaults: category Currency, popular only (traded ≥ the liquidity
+rule), cheapest first.
+
 ## 11. Navigation and help
 
 Fourteen pages answer different questions, so none was merged; they are grouped instead. Pages that answer the same

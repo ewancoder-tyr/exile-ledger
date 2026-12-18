@@ -19,6 +19,7 @@ import { SparklineComponent } from '../shared/sparkline.component';
 import { PageHelpComponent } from '../help/page-help.component';
 import { TermDirective } from '../help/tip';
 import { dict, plural } from '../core/i18n';
+import { PriceTipDirective } from '../shared/price-tip.directive';
 import { IN_CHAOS, IN_EX, O, U } from '../core/unit';
 
 const T = dict({
@@ -200,7 +201,7 @@ const LS_VIEWS = 'exile-ledger.market.views';
 @Component({
   selector: 'app-market-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, DataAgeComponent, FocusNoteComponent, LoadStateComponent, PageHelpComponent, PoedbLinkComponent, SparklineComponent, TermDirective, ...FORMAT_PIPES],
+  imports: [PriceTipDirective, RouterLink, DataAgeComponent, FocusNoteComponent, LoadStateComponent, PageHelpComponent, PoedbLinkComponent, SparklineComponent, TermDirective, ...FORMAT_PIPES],
   styles: `
     .views { display: inline-flex; gap: 6px; align-items: center; }
     .chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 10px; }
@@ -323,8 +324,8 @@ const LS_VIEWS = 'exile-ledger.market.views';
                         @switch (c.key) {
                           @case ('name') { <td class="name"><app-poedb-link class="end" [name]="s.row.name" /><a [routerLink]="['/item', s.row.itemId]" [queryParams]="view.q()" (click)="$event.stopPropagation()">{{ s.row.name }}</a></td> }
                           @case ('category') { <td class="muted">{{ s.row.category }}</td> }
-                          @case ('priceDiv') { <td class="num">{{ s.row.priceDiv | price }}</td> }
-                          @case ('priceEx') { <td class="num">{{ s.row.priceEx | price }}</td> }
+                          @case ('priceDiv') { <td class="num" [appPrice]="s.row.priceDiv">{{ s.row.priceDiv | price }}</td> }
+                          @case ('priceEx') { <td class="num" [appPrice]="s.row.priceEx" priceIn="other">{{ s.row.priceEx | price }}</td> }
                           @case ('chg1h') { <td class="num" [class]="sign(s.row.chg1h)">{{ s.row.chg1h | pct }}</td> }
                           @case ('chg24h') { <td class="num" [class]="sign(s.row.chg24h)">{{ s.row.chg24h | pct }}</td> }
                           @case ('chg7d') { <td class="num" [class]="sign(s.row.chg7d)">{{ s.row.chg7d | pct }}</td> }

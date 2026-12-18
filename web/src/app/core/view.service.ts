@@ -6,6 +6,7 @@ import type { ContextDto, DecideThresholdsDto } from '../api/types';
 import { AuthService } from './auth.service';
 import { dict } from './i18n';
 import { IN_DIV, U, type AnchorRates } from './unit';
+import { RatesService } from './rates.service';
 
 /** The shared rules every page reads (the sell bar in Exalted plus the verdict thresholds). */
 export type Rules = DecideThresholdsDto;
@@ -144,6 +145,8 @@ export class ViewService {
   });
 
   constructor() {
+    const rates = inject(RatesService);
+    effect(() => rates.rates.set(this.rates()));
     this.api.extraQuery = () => untracked(this.query);
     // A shared link wins: adopt league/from/to from the URL whenever they are there.
     this.adoptUrl();

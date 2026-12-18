@@ -22,6 +22,7 @@ export const routes: Routes = [
   },
   // Market pages: public.
   { path: 'overview', loadComponent: () => import('./pages/overview.page').then((m) => m.OverviewPage), title: title('Overview', 'Обзор') },
+  { path: 'exchange', loadComponent: () => import('./pages/exchange.page').then((m) => m.ExchangePage), title: title('Currency Exchange', 'Биржа валют') },
   { path: 'market', loadComponent: () => import('./pages/market.page').then((m) => m.MarketPage), title: title('Market', 'Рынок') },
   { path: 'item/:itemId', loadComponent: () => import('./pages/item.page').then((m) => m.ItemPage), title: title('Item', 'Предмет') },
   { path: 'find', loadComponent: () => import('./pages/find.page').then((m) => m.FindPage), title: title('Find', 'Найти') },

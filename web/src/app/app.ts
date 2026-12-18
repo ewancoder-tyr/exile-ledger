@@ -34,6 +34,7 @@ const NAV_T = dict<readonly NavEntry[]>({
     { path: '/stash', label: 'Stash', hint: 'Enter what you hold so advice is sized to you' },
     { label: 'Economy', hint: 'What the market is doing right now', links: [
       { path: '/overview', label: 'Overview', hint: 'Div:Ex, Chaos:Div, activity and the biggest movers' },
+      { path: '/exchange', label: 'Currency Exchange', hint: 'Every currency priced in Div, Ex and Chaos at once, cheapest first, with 24h moves' },
       { path: '/market', label: 'Market', hint: 'Screener over every exchange item, with filters and saved views' },
       { path: '/uniques', label: 'Uniques', hint: 'Every unique\'s price, listings and day-by-day history' },
     ] },
@@ -52,6 +53,7 @@ const NAV_T = dict<readonly NavEntry[]>({
     { path: '/stash', label: 'Тайник', hint: 'Укажите, что у вас есть, чтобы советы учитывали ваши запасы' },
     { label: 'Экономика', hint: 'Что рынок делает прямо сейчас', links: [
       { path: '/overview', label: 'Обзор', hint: 'Div:Ex, Chaos:Div, активность и самые большие движения цен' },
+      { path: '/exchange', label: 'Биржа валют', hint: 'Каждая валюта в Div, Ex и Chaos сразу, от дешёвых к дорогим, с изменением за 24ч' },
       { path: '/market', label: 'Рынок', hint: 'Скринер по всем предметам биржи, с фильтрами и сохранёнными видами' },
       { path: '/uniques', label: 'Уникальные', hint: 'Цена, число предложений и история по дням для каждого уникального предмета' },
     ] },

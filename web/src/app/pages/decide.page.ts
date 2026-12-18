@@ -16,6 +16,7 @@ import { PageHelpComponent } from '../help/page-help.component';
 import { TermDirective } from '../help/tip';
 import { dict, plural } from '../core/i18n';
 import { IN_EX, U } from '../core/unit';
+import { PriceTipDirective } from '../shared/price-tip.directive';
 
 // Decide: every asset (exchange items, uniques, non-unique bases) with one verdict, all measured against the same
 // yardstick (purchasing power to the player's horizon). The verdicts and numbers come from the API; this page only
@@ -208,7 +209,7 @@ const FOCUS_HIDES = new Set(['Vendor', 'Check']);
 @Component({
   selector: 'app-decide-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, ChartComponent, ColumnsComponent, FocusNoteComponent, LoadStateComponent, PoedbLinkComponent, PageHelpComponent, TermDirective, ...FORMAT_PIPES],
+  imports: [PriceTipDirective, RouterLink, ChartComponent, ColumnsComponent, FocusNoteComponent, LoadStateComponent, PoedbLinkComponent, PageHelpComponent, TermDirective, ...FORMAT_PIPES],
   styles: `
     .stash-search .ss-row { display: flex; gap: 8px; align-items: center; margin: 4px 0; }
     .stash-search code { flex: 1; overflow-wrap: anywhere; font: .75rem var(--mono); background: var(--panel-2); padding: 4px 6px; border-radius: 3px; }
@@ -343,7 +344,7 @@ const FOCUS_HIDES = new Set(['Vendor', 'Check']);
                       @if (r.caveat) { <span class="caveat-tag" appTerm="caveat" [title]="r.caveat">{{ t.patch }}</span> }
                     </td>
                     @if (vis().has('kind')) { <td><span class="kind">{{ kindLabel(r.kind) }}</span>&nbsp;<span class="muted">{{ r.group }}</span></td> }
-                    @if (vis().has('price')) { <td class="num" [title]="r.liquidity ?? ''">{{ r.priceDiv | price }}</td> }
+                    @if (vis().has('price')) { <td class="num" [appPrice]="r.priceDiv" [priceNote]="r.liquidity">{{ r.priceDiv | price }}</td> }
                     @if (vis().has('label')) { <td><span class="v" [class]="'v ' + cls(r.decision)" [appTerm]="term(r.decision)">{{ r.label }}</span></td> }
                     @if (vis().has('expected')) { <td class="num exp" [class]="'num exp ' + sign(r.expected)">{{ r.expected | pct: 0 }}</td> }
                     @if (vis().has('conf')) { <td>@if (r.confidence) { <span class="conf" [class]="'conf ' + r.confidence">{{ confLabel(r.confidence) }}</span> }</td> }
@@ -358,7 +359,7 @@ const FOCUS_HIDES = new Set(['Vendor', 'Check']);
                     @if (vis().has('n')) { <td class="num">{{ r.n }}</td> }
                     @if (vis().has('vol')) { <td class="num">{{ r.vol24hDiv | compact }}</td> }
                     @if (vis().has('sellAt')) { <td class="muted">{{ r.sellAt }}</td> }
-                    @if (vis().has('held')) { <td class="num">@if (r.held) { {{ r.held | compact }} <span class="muted">({{ r.heldValueDiv | price }} {{ u }})</span> }</td> }
+                    @if (vis().has('held')) { <td class="num">@if (r.held) { {{ r.held | compact }} <span class="muted" [appPrice]="r.heldValueDiv">({{ r.heldValueDiv | price }} {{ u }})</span> }</td> }
                     @if (vis().has('reason')) { <td class="reason">{{ r.reason }}</td> }
                   </tr>
                 } @empty {

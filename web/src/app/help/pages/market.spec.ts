@@ -9,8 +9,8 @@ const USED = ['horizon', 'prior', 'vol24h', 'columnsMenu', 'screenerView', 'filt
   'median', 'peak', 'expected', 'worstNet', 'priceConf', 'vStore', 'vBuy', 'vSellNow', 'adviceNow', 'launchPlaybook'];
 
 describe('market help content', () => {
-  it('has the four market pages in order', () => {
-    expect(MARKET_PAGES.map((p) => p.key)).toEqual(['overview', 'market', 'uniques', 'item']);
+  it('has the five market pages in order', () => {
+    expect(MARKET_PAGES.map((p) => p.key)).toEqual(['overview', 'market', 'exchange', 'uniques', 'item']);
     for (const p of MARKET_PAGES) {
       expect(p.group).toBe('market');
       expect(p.steps.length).toBeGreaterThanOrEqual(6);

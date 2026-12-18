@@ -110,3 +110,6 @@ export type LookupDossierDto = S['LookupDossierDto'];
 export type LookupAnswerDto = S['LookupAnswerDto'];
 export type LookupStepDto = S['LookupStepDto'];
 export type LookupConvertDto = S['LookupConvertDto'];
+export type ExchangeDto = S['ExchangeDto'];
+export type ExchangeRowDto = S['ExchangeRowDto'];
+export type ExchangeRateDto = S['ExchangeRateDto'];

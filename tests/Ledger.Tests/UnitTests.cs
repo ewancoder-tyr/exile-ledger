@@ -223,3 +223,12 @@ public class ChaosUnitTests
         Assert.Equal(3 + 10 + 50 * 0.04, plan.WealthDiv, 6);
     }
 }
+
+public class NinjaImageTests
+{
+    [Theory]
+    [InlineData("https://assets.poe.ninja/poe2/items/a.webp", "https://assets.poe.ninja/poe2/items/a.webp")]
+    [InlineData("/gen/image/x.png", "https://web.poecdn.com/gen/image/x.png")]
+    public void Full_urls_are_kept_and_paths_get_the_cdn(string image, string url) =>
+        Assert.Equal(url, Ledger.Ingest.Ninja.NinjaNameMapper.ImageUrl(image));
+}

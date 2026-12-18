@@ -17,7 +17,8 @@ import { PoedbLinkComponent } from '../shared/poedb-link.component';
 import { PageHelpComponent } from '../help/page-help.component';
 import { TermDirective } from '../help/tip';
 import { dict, plural } from '../core/i18n';
-import { O, THIRD } from '../core/unit';
+import { O, THIRD, UNIT } from '../core/unit';
+import { PriceTipDirective } from '../shared/price-tip.directive';
 
 const T = dict({
   en: {
@@ -155,7 +156,7 @@ const ACC: Record<Col, Accessor<LtRow>> = {
 @Component({
   selector: 'app-longterm-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgTemplateOutlet, ColumnsComponent, FocusNoteComponent, RouterLink, ChartComponent, DataAgeComponent, LoadStateComponent, PoedbLinkComponent, PageHelpComponent, TermDirective, ...FORMAT_PIPES],
+  imports: [PriceTipDirective, NgTemplateOutlet, ColumnsComponent, FocusNoteComponent, RouterLink, ChartComponent, DataAgeComponent, LoadStateComponent, PoedbLinkComponent, PageHelpComponent, TermDirective, ...FORMAT_PIPES],
   template: `
     <div class="panel-head">
       <h1>{{ t.title(dto()?.league?.name ?? 'Standard') }}</h1>
@@ -256,7 +257,7 @@ const ACC: Record<Col, Accessor<LtRow>> = {
                   <tr>
                     <td class="name"><app-poedb-link class="end" [name]="x.r.name" /><a [routerLink]="['/item', x.r.itemId]" [queryParams]="{ league: dto()?.league?.id }">{{ x.r.name }}</a></td>
                     @if (vis().has('category')) { <td class="muted">{{ x.r.category }}</td> }
-                    @if (vis().has('lastDiv')) { <td class="num">{{ (x.r.pricedInEx ? x.r.lastEx : x.r.lastDiv) | price }}{{ x.r.pricedInEx ? ' ' + other : '' }}</td> }
+                    @if (vis().has('lastDiv')) { <td class="num" [appPrice]="x.r.pricedInEx ? x.r.lastEx : x.r.lastDiv" [priceIn]="x.r.pricedInEx ? 'other' : unit">{{ (x.r.pricedInEx ? x.r.lastEx : x.r.lastDiv) | price }}{{ x.r.pricedInEx ? ' ' + other : '' }}</td> }
                     @if (vis().has('vol')) { <td class="num">{{ x.r.medVolDivPerDay | compact }}</td> }
                     @if (vis().has('medDiv')) { <td class="num" [class]="sign(x.h.medDiv)">{{ x.h.medDiv | pct }}</td> }
                     @if (vis().has('p10')) { <td class="num" [class]="sign(x.h.p10Div)">{{ x.h.p10Div | pct }}</td> }
@@ -317,6 +318,7 @@ const ACC: Record<Col, Accessor<LtRow>> = {
   `,
 })
 export class LongTermPage {
+  protected readonly unit = UNIT;
   private readonly api = inject(ApiService);
   protected readonly leagues = inject(LeagueService);
   protected readonly view = inject(ViewService);

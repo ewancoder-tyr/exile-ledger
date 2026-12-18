@@ -17,7 +17,8 @@ import { PoedbLinkComponent } from '../shared/poedb-link.component';
 import { PageHelpComponent } from '../help/page-help.component';
 import { TermDirective } from '../help/tip';
 import { dict, plural } from '../core/i18n';
-import { O, U } from '../core/unit';
+import { O, U, UNIT } from '../core/unit';
+import { PriceTipDirective } from '../shared/price-tip.directive';
 
 export interface PlanRow { item: LifecycleRowDto; move: PhaseMoveDto; level: PhaseLevelDto | null; primary: number }
 
@@ -171,7 +172,7 @@ const T = dict({
 @Component({
   selector: 'app-plan-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgTemplateOutlet, RouterLink, AccuracyNoteComponent, ColumnsComponent, FocusNoteComponent, LoadStateComponent, PoedbLinkComponent, PageHelpComponent, TermDirective, ...FORMAT_PIPES],
+  imports: [PriceTipDirective, NgTemplateOutlet, RouterLink, AccuracyNoteComponent, ColumnsComponent, FocusNoteComponent, LoadStateComponent, PoedbLinkComponent, PageHelpComponent, TermDirective, ...FORMAT_PIPES],
   styles: `
     .hm { border-collapse: collapse; font: .6875rem var(--mono); }
     .hm th, .hm td { padding: 3px 6px; text-align: center; border: 1px solid var(--bg); }
@@ -325,7 +326,7 @@ const T = dict({
                   }
                 }
                 @if (vis().has('agree')) { <td class="num" [title]="t.agreeTip(r.move.agree | share)">{{ r.move.agree | agree: r.move.n }} {{ t.leagues }}</td> }
-                @if (vis().has('then')) { <td class="num">{{ (r.item.pricedInEx ? r.level?.medianEx : r.level?.medianDiv) | price }} {{ r.item.pricedInEx ? o : u }}</td> }
+                @if (vis().has('then')) { <td class="num" [appPrice]="r.item.pricedInEx ? r.level?.medianEx : r.level?.medianDiv" [priceIn]="r.item.pricedInEx ? 'other' : unit">{{ (r.item.pricedInEx ? r.level?.medianEx : r.level?.medianDiv) | price }} {{ r.item.pricedInEx ? o : u }}</td> }
               </tr>
             } @empty {
               <tr><td [attr.colspan]="vis().size + 1" class="muted">{{ t.nothing }}</td></tr>
@@ -337,6 +338,7 @@ const T = dict({
   `,
 })
 export class PlanPage {
+  protected readonly unit = UNIT;
   private readonly api = inject(ApiService);
   protected readonly leagues = inject(LeagueService);
   protected readonly view = inject(ViewService);

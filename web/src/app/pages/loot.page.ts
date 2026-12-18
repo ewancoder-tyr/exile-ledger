@@ -16,6 +16,7 @@ import { PoedbLinkComponent } from '../shared/poedb-link.component';
 import { PageHelpComponent } from '../help/page-help.component';
 import { TermDirective } from '../help/tip';
 import { LANG, dict } from '../core/i18n';
+import { PriceTipDirective } from '../shared/price-tip.directive';
 import { IN_DIV, O, U, UNIT } from '../core/unit';
 
 // ---- Pure display helpers (exported for tests) ----
@@ -254,7 +255,7 @@ const T = dict({
 @Component({
   selector: 'app-loot-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgTemplateOutlet, RouterLink, AccuracyBadgeComponent, AccuracyNoteComponent, ColumnsComponent, LoadStateComponent, PoedbLinkComponent, PageHelpComponent,
+  imports: [PriceTipDirective, NgTemplateOutlet, RouterLink, AccuracyBadgeComponent, AccuracyNoteComponent, ColumnsComponent, LoadStateComponent, PoedbLinkComponent, PageHelpComponent,
     TermDirective, ...FORMAT_PIPES],
   styles: `
     .hdr { display: flex; flex-wrap: wrap; gap: 6px 22px; align-items: baseline; }
@@ -338,7 +339,7 @@ const T = dict({
               </div>
             </div>
             <span class="big">{{ value(e) }}</span>
-            <span class="muted mono">{{ e.valueDiv | price }} {{ u }} · {{ e.valueEx | price }} {{ o }}</span>
+            <span class="muted mono" [appPrice]="e.valueDiv">{{ e.valueDiv | price }} {{ u }} · {{ e.valueEx | price }} {{ o }}</span>
             <span class="v" [class]="'v ' + e.verdict" appTerm="lootVerdict">{{ verdictLabel(e.verdict) }}</span>
             @if (e.suspect) { <span class="badge warn" [title]="e.suspect" appTerm="suspect">{{ t.suspectData }}</span> }
             <span class="muted">{{ e.note }}</span>

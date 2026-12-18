@@ -14,6 +14,7 @@ import { TermDirective } from '../help/tip';
 import { LeagueService } from '../core/league.service';
 import { verdictCls, verdictTerm } from './decide.page';
 import { dict, tr } from '../core/i18n';
+import { PriceTipDirective } from '../shared/price-tip.directive';
 import { O, U } from '../core/unit';
 
 const STASH_AI_PROMPT_EN = `I'm sending screenshots of my Path of Exile 2 stash tabs (currency tab and other tabs). Read every item you can see and output a list for import.
@@ -118,7 +119,7 @@ const T = dict({
 @Component({
   selector: 'app-stash-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, LoadStateComponent, PoedbLinkComponent, PageHelpComponent, TermDirective, ...FORMAT_PIPES],
+  imports: [PriceTipDirective, RouterLink, LoadStateComponent, PoedbLinkComponent, PageHelpComponent, TermDirective, ...FORMAT_PIPES],
   styles: `
     textarea { width: 100%; min-height: 120px; box-sizing: border-box; font: .75rem var(--mono); background: var(--panel-2);
       color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 6px; }
@@ -163,7 +164,7 @@ const T = dict({
         <h2>{{ t.holdings }}</h2>
         @if (h(); as d) {
           <div class="totals" data-help="stash.totals">
-            <span class="big" appTerm="wealth">{{ d.wealthDiv | price }} {{ u }}</span>
+            <span class="big" appTerm="wealth" [appPrice]="d.wealthDiv">{{ d.wealthDiv | price }} {{ u }}</span>
             @if (d.wealthEx !== null) { <span class="mono muted">≈ {{ d.wealthEx | compact }} {{ o }}</span> }
             @if (d.oldestUpdate !== null) { <span class="muted" appTerm="oldestEntry">{{ t.oldest(time(d.oldestUpdate)) }}</span> }
           </div>
@@ -186,8 +187,8 @@ const T = dict({
                     <td class="muted">{{ r.category }}</td>
                     <td class="num"><input class="qty" type="number" min="0" step="1" [value]="r.qty" [disabled]="busy()"
                       (change)="setQty(r.itemId, $event)" [attr.aria-label]="t.qtyOf(r.name)" /></td>
-                    <td class="num">{{ r.priceDiv | price }}</td>
-                    <td class="num">{{ r.valueDiv | price }}</td>
+                    <td class="num" [appPrice]="r.priceDiv">{{ r.priceDiv | price }}</td>
+                    <td class="num" [appPrice]="r.valueDiv">{{ r.valueDiv | price }}</td>
                     <td>@if (verdicts().get(r.itemId); as v) {
                       <span [class]="'v ' + cls(v.decision)" [title]="v.reason" [appTerm]="term(v.decision)">{{ v.label }}</span> }</td>
                     <td class="num" [class]="sign(verdicts().get(r.itemId)?.expected)">{{ verdicts().get(r.itemId)?.expected | pct: 0 }}</td>

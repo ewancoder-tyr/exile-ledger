@@ -20,6 +20,7 @@ import { TermDirective } from '../help/tip';
 import { compareSpec, confLabel, kindLabel, verdictCls, verdictTerm } from './decide.page';
 import { CurveMode, curveLines, curveMarks } from './item.page';
 import { dailySpec, uniqueLines } from './uniques.page';
+import { PriceTipDirective } from '../shared/price-tip.directive';
 import { O, U, YARDSTICK } from '../core/unit';
 
 // Find: one search box. Whatever is found gets everything the other pages know about it, gathered on one page by the API
@@ -164,7 +165,7 @@ export function phaseRows(c: CompareDto | null | undefined, key: string): { phas
 @Component({
   selector: 'app-find-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, ChartComponent, ItemTrackComponent, LeagueOverlayChartComponent, LoadStateComponent, LookupSearchComponent, PoedbLinkComponent,
+  imports: [PriceTipDirective, RouterLink, ChartComponent, ItemTrackComponent, LeagueOverlayChartComponent, LoadStateComponent, LookupSearchComponent, PoedbLinkComponent,
     SparklineComponent, PageHelpComponent, TermDirective, ...FORMAT_PIPES],
   styles: `
     .hero { max-width: 760px; margin: 14vh auto 0; text-align: center; }
@@ -263,7 +264,7 @@ export function phaseRows(c: CompareDto | null | undefined, key: string): { phas
               <span class="sub">{{ kindLabel(r.kind) }} · {{ r.baseType && r.baseType !== r.name ? r.baseType + ' · ' : '' }}{{ r.group }}</span>
             </div>
             @if (r.priceDiv !== null && r.priceDiv !== undefined) {
-              <span class="price"><span class="mono big">{{ r.priceDiv | price }} {{ u }}</span><span class="muted mono"> ≈ {{ r.priceEx | price }} {{ o }}</span>
+              <span class="price"><span class="mono big" [appPrice]="r.priceDiv">{{ r.priceDiv | price }} {{ u }}</span><span class="muted mono"> ≈ {{ r.priceEx | price }} {{ o }}</span>
                 @if (x.stackValueDiv) { <span class="muted"> · {{ t.yourStack(x.stackSize ?? 0) }} ≈ {{ x.stackValueDiv | price }} {{ u }}</span> }</span>
             }
             @if (lookup.isLoading()) { <span class="muted">{{ t.loading }}</span> }
@@ -303,8 +304,8 @@ export function phaseRows(c: CompareDto | null | undefined, key: string): { phas
                 <div class="step" [class.now]="s.now" [class.sell]="s.sell" [class.weak]="!s.usable">
                   <span class="lbl">{{ s.now ? t.now : s.label }}</span>
                   @if (s.priceDiv !== null && s.priceDiv !== undefined) {
-                    <span class="mono p">{{ s.priceDiv | price }} {{ u }}</span>
-                    @if (!s.now && s.loDiv !== null && s.loDiv !== undefined) { <span class="mono muted rng">{{ s.loDiv | price }}..{{ s.hiDiv | price }}</span> }
+                    <span class="mono p" [appPrice]="s.priceDiv">{{ s.priceDiv | price }} {{ u }}</span>
+                    @if (!s.now && s.loDiv !== null && s.loDiv !== undefined) { <span class="mono muted rng" [appPrice]="s.loDiv">{{ s.loDiv | price }}..{{ s.hiDiv | price }}</span> }
                   }
                   @if (!s.now && s.move !== null && s.move !== undefined) { <span class="mono" [class]="sign(s.move)">{{ s.move | pct: 0 }}</span> }
                   @if (s.sell) { <span class="tag sellTag">{{ t.sellHere }}</span> }
@@ -334,7 +335,7 @@ export function phaseRows(c: CompareDto | null | undefined, key: string): { phas
                         <td class="num" [class]="'num ' + sign(c.expected)">{{ c.expected | pct: 0 }}</td>
                         <td class="num" [class]="'num ' + sign(c.worstNet)">{{ c.worstNet | pct: 0 }}</td>
                         <td class="muted">{{ confLabel(c.confidence) }}</td>
-                        <td class="num">{{ c.priceDiv | price }}</td>
+                        <td class="num" [appPrice]="c.priceDiv">{{ c.priceDiv | price }}</td>
                         <td class="num" [class.muted]="(c.units ?? 1) < 1" [attr.title]="(c.units ?? 1) < 1 ? t.costsMore : null">{{ c.units | price }}</td>
                         <td>@if (c.best) { <span class="v sm store">{{ t.best }}</span> }@if (c.anchor) { <span class="v sm">{{ t.pinned }}</span> }@if (!c.better) { <span class="muted"> {{ t.worseThan(r.name) }}</span> }</td>
                       </tr>
@@ -485,8 +486,8 @@ export function phaseRows(c: CompareDto | null | undefined, key: string): { phas
               @if (x.pending && (x.market || x.unique)) { <p class="muted">{{ t.preLaunch }}</p> }
               @if (x.market; as m) {
                 <div class="kv">
-                  <div><span class="k">{{ t.priceDivK }}</span><span class="v">{{ m.row.priceDiv | price }}</span></div>
-                  <div><span class="k">{{ t.priceExK }}</span><span class="v">{{ m.row.priceEx | price }}</span></div>
+                  <div><span class="k">{{ t.priceDivK }}</span><span class="v" [appPrice]="m.row.priceDiv">{{ m.row.priceDiv | price }}</span></div>
+                  <div><span class="k">{{ t.priceExK }}</span><span class="v" [appPrice]="m.row.priceEx" priceIn="other">{{ m.row.priceEx | price }}</span></div>
                   <div><span class="k" appTerm="chg">1h</span><span class="v" [class]="sign(m.row.chg1h)">{{ m.row.chg1h | pct }}</span></div>
                   <div><span class="k" appTerm="chg">24h</span><span class="v" [class]="sign(m.row.chg24h)">{{ m.row.chg24h | pct }}</span></div>
                   <div><span class="k" appTerm="chg">7d</span><span class="v" [class]="sign(m.row.chg7d)">{{ m.row.chg7d | pct }}</span></div>
@@ -499,8 +500,8 @@ export function phaseRows(c: CompareDto | null | undefined, key: string): { phas
               }
               @if (x.unique; as u) {
                 <div class="kv">
-                  <div><span class="k">{{ t.priceDivK }}</span><span class="v">{{ u.valueDiv | price }}</span></div>
-                  <div><span class="k">{{ t.priceExK }}</span><span class="v">{{ u.valueEx | price }}</span></div>
+                  <div><span class="k">{{ t.priceDivK }}</span><span class="v" [appPrice]="u.valueDiv">{{ u.valueDiv | price }}</span></div>
+                  <div><span class="k">{{ t.priceExK }}</span><span class="v" [appPrice]="u.valueEx" priceIn="other">{{ u.valueEx | price }}</span></div>
                   <div><span class="k" appTerm="listings">{{ t.listings }}</span><span class="v">{{ u.listings | int }}</span></div>
                   <div><span class="k" appTerm="levelReq">{{ t.levelReq }}</span><span class="v">{{ u.levelRequired ?? '—' }}</span></div>
                   <div><span class="k" appTerm="dropLevel">{{ t.dropLevel }}</span><span class="v">{{ u.dropLevel ?? '—' }}</span></div>
@@ -546,7 +547,7 @@ export function phaseRows(c: CompareDto | null | undefined, key: string): { phas
                   <tr><td class="muted">{{ t.dir[r.direction] ?? r.direction }}</td>
                     <td>@if (r.key) { <a routerLink="/find" [queryParams]="withView({ k: r.key })">{{ r.name }}</a> } @else { {{ r.name }} }</td>
                     <td class="muted">{{ r.baseType }}</td>
-                    <td class="num">{{ r.priceDiv | price }}</td>
+                    <td class="num" [appPrice]="r.priceDiv">{{ r.priceDiv | price }}</td>
                     <td>@if (r.label) { <span [class]="'v sm ' + verdictCls(r.decision ?? '')">{{ r.label }}</span> }</td></tr>
                 }
               </tbody>
@@ -562,11 +563,11 @@ export function phaseRows(c: CompareDto | null | undefined, key: string): { phas
               <tbody>
                 @for (v of x.variants; track v.key) {
                   <tr><td><a routerLink="/find" [queryParams]="withView({ k: v.key })">{{ v.name }}</a></td><td class="muted">{{ variantBase(v.key, v.baseType) }}</td>
-                    <td class="num">{{ v.priceDiv | price }}</td><td class="num muted">{{ v.liquidity }}</td><td><span [class]="'v sm ' + verdictCls(v.decision)">{{ v.label }}</span></td></tr>
+                    <td class="num" [appPrice]="v.priceDiv">{{ v.priceDiv | price }}</td><td class="num muted">{{ v.liquidity }}</td><td><span [class]="'v sm ' + verdictCls(v.decision)">{{ v.label }}</span></td></tr>
                 }
                 @for (u of x.uniqueVariants; track u.key) {
                   <tr><td><a routerLink="/uniques" [queryParams]="withView({ u: u.key })" target="_blank" rel="noopener">{{ u.name }}</a></td><td class="muted">{{ u.baseType }}</td>
-                    <td class="num">{{ u.valueDiv | price }}</td><td class="num">{{ u.listings | int }}</td><td></td></tr>
+                    <td class="num" [appPrice]="u.valueDiv">{{ u.valueDiv | price }}</td><td class="num">{{ u.listings | int }}</td><td></td></tr>
                 }
               </tbody>
             </table>
